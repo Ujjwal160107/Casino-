@@ -19,6 +19,9 @@ class RedisService {
                     return delay;
                 },
                 maxRetriesPerRequest: 3,
+                // Heroku Key-Value Store hands out rediss:// URLs backed by a
+                // self-signed certificate, which Node rejects by default.
+                ...(REDIS_URL.startsWith("rediss://") && { tls: { rejectUnauthorized: false } }),
             });
 
             this.client.on("connect", () => {

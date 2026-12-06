@@ -16,16 +16,8 @@ concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-env:
-  DEPLOY_PATH: /opt/fortuna
-  SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT || '22' }}
-  SSH_TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
-
 jobs:
   deploy:
-    # Must match the VPS's Ubuntu release. We ship prebuilt native modules
-    # (node-canvas, the Prisma query engine) and they link against the host's
-    # glibc, so a runner/target mismatch fails at runtime, not at build time.
     runs-on: ubuntu-24.04
     environment: production
 
@@ -44,15 +36,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2 # need HEAD~1 for the Prisma change gate
+          fetch-depth: 0 # Heroku refuses pushes from a shallow clone
 
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            dashboard/package-lock.json
+          cache-dependency-path: package-lock.json
 
       # --- what actually changed? --------------------------------------------
 
@@ -63,15 +53,10 @@ jobs:
           # With no baseline -- a manual run, or the first commit -- assume
           # everything changed rather than skip work on an unknown starting point.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse HEAD~1 >/dev/null 2>&1; then
-            { echo "bot=true"; echo "dashboard=true"; echo "prisma=true"; } >> "$GITHUB_OUTPUT"
+            { echo "bot=true"; echo "prisma=true"; } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed() { ! git diff --quiet HEAD~1 HEAD -- "$@"; }
-          # The dashboard imports the shared Prisma schema, so a schema change
-          # invalidates its build too.
-          changed dashboard prisma \
-            && echo "dashboard=true" >> "$GITHUB_OUTPUT" \
-            || echo "dashboard=false" >> "$GITHUB_OUTPUT"
           changed src test prisma package.json package-lock.json \
             && echo "bot=true" >> "$GITHUB_OUTPUT" \
             || echo "bot=false" >> "$GITHUB_OUTPUT"
@@ -79,35 +64,9 @@ jobs:
             && echo "prisma=true" >> "$GITHUB_OUTPUT" \
             || echo "prisma=false" >> "$GITHUB_OUTPUT"
 
-      # Restoring a matching .next lets the dashboard build be skipped entirely,
-      # which is the single biggest saving here -- next build is minutes, and
-      # most pushes never touch the dashboard.
-      - name: Cache dashboard dependencies
-        id: dash-modules
-        uses: actions/cache@v4
-        with:
-          path: dashboard/node_modules
-          key: dash-modules-${{ hashFiles('dashboard/package-lock.json', 'prisma/schema.prisma') }}
-
-      - name: Cache dashboard build
-        id: dash-build
-        uses: actions/cache@v4
-        with:
-          path: dashboard/.next
-          key: >-
-            dash-build-${{ hashFiles(
-              'dashboard/src/**', 'dashboard/public/**', 'dashboard/next.config.ts',
-              'dashboard/package-lock.json', 'dashboard/tsconfig.json',
-              'dashboard/postcss.config.mjs', 'prisma/schema.prisma') }}
-
       # --- build -------------------------------------------------------------
 
       - name: Install (bot)
-        run: npm ci
-
-      - name: Install (dashboard)
-        if: steps.dash-modules.outputs.cache-hit != 'true'
-        working-directory: dashboard
         run: npm ci
 
       - name: Typecheck
@@ -133,22 +92,6 @@ jobs:
           TEST_REDIS_URL: redis://127.0.0.1:6379/15
         run: npm test
 
-      - name: Build bot
-        run: npm run build
-
-      - name: Build dashboard
-        # Skipped when the cache already holds a .next built from exactly these
-        # sources. This is where most of the pipeline's time used to go.
-        if: steps.dash-build.outputs.cache-hit != 'true'
-        working-directory: dashboard
-        env:
-          # Next evaluates pages at build time, so the build needs the same
-          # environment the old on-VPS build got from .env.
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          NEXTAUTH_URL: ${{ secrets.NEXTAUTH_URL }}
-          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET }}
-        run: npm run build
-
       # --- database ----------------------------------------------------------
 
       - name: Push schema and seed catalogs
@@ -165,68 +108,13 @@ jobs:
           # single-slot upgrade ladder. A no-op once none remain.
           npx ts-node src/scripts/collapseMultiZoos.ts
 
-      # --- stage the artifact ------------------------------------------------
-
-      - name: Prune to production dependencies (bot)
-        # Drops vitest, ts-node, mongodb-memory-server and puppeteer's ~300MB
-        # Chromium from what we ship. `prune` removes them in place rather than
-        # reinstalling from scratch as `npm ci --omit=dev` would, and leaves the
-        # already-generated Prisma client alone.
-        run: npm prune --omit=dev
-
-      - name: Stage release
-        run: |
-          set -euo pipefail
-          mkdir -p stage/dashboard
-          # Hardlinks, not copies: same filesystem, and nothing mutates these
-          # files afterwards, so staging ~1GB is instant instead of a real copy.
-          # src/ is deliberately absent -- every asset lookup now resolves from
-          # __dirname into dist/assets via src/utils/assetPaths.ts.
-          cp -al package.json package-lock.json ecosystem.config.js \
-                 node_modules dist prisma deploy assets stage/
-          cd dashboard
-          cp -al package.json package-lock.json next.config.ts \
-                 .next public node_modules ../stage/dashboard/
-          # Build cache, not runtime input. Often larger than the app itself.
-          rm -rf ../stage/dashboard/.next/cache
-          du -sh ../stage
-
       # --- ship --------------------------------------------------------------
 
-      - name: Configure SSH
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          # A pinned host key rather than ssh-keyscan: trusting whatever answers
-          # on every run would let a DNS or route hijack collect the deploy key.
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-
-      - name: Upload release
-        run: |
-          set -euo pipefail
-          RELEASE="${DEPLOY_PATH}/releases/${{ github.sha }}"
-          ssh -p "$SSH_PORT" -i ~/.ssh/id_ed25519 "$SSH_TARGET" "mkdir -p '$RELEASE'"
-          # --link-dest hardlinks anything unchanged since the live release, so
-          # a typical deploy transfers a few MB instead of the whole tree and
-          # old releases cost almost no disk. Omitted on the very first deploy,
-          # when there is no `current` to link against yet.
-          LINK_DEST=""
-          if ssh -p "$SSH_PORT" -i ~/.ssh/id_ed25519 "$SSH_TARGET" "[ -d '${DEPLOY_PATH}/current' ]"; then
-            LINK_DEST="--link-dest=${DEPLOY_PATH}/current"
-          fi
-          rsync -az --delete $LINK_DEST \
-            -e "ssh -p $SSH_PORT -i ~/.ssh/id_ed25519" \
-            stage/ "$SSH_TARGET:$RELEASE/"
-
-      - name: Activate release
-        run: |
-          set -euo pipefail
-          RELEASE="${DEPLOY_PATH}/releases/${{ github.sha }}"
-          # The new release activates itself, so release.sh is versioned with
-          # the code it deploys. It rolls back on its own if the health gate
-          # fails, and exits non-zero so this run goes red either way.
-          ssh -p "$SSH_PORT" -i ~/.ssh/id_ed25519 "$SSH_TARGET" \
-            "chmod +x '$RELEASE/deploy/release.sh' && '$RELEASE/deploy/release.sh' '${{ github.sha }}'"
+      - name: Deploy to Heroku
+        # Heroku builds bot and dashboard itself (heroku-postbuild) and
+        # restarts both dynos once the build succeeds. A failed build leaves
+        # the running release untouched.
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+          HEROKU_APP_NAME: ${{ secrets.HEROKU_APP_NAME }}
+        run: git push --force "https://heroku:${HEROKU_API_KEY}@git.heroku.com/${HEROKU_APP_NAME}.git" HEAD:refs/heads/main
