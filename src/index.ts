@@ -28,6 +28,7 @@ import {
 } from "./services/globalEconomyReminderService";
 import { initScheduler } from "./scheduler";
 import { recordProcessBoot } from "./services/processBootService";
+import { startHeartbeat } from "./services/heartbeatService";
 import { backfillStarterChickens } from "./services/starterChickenService";
 import { handleSlashCommand } from "./slash/handle";
 import { buildCommand, SPECS } from "./slash/registry";
@@ -94,6 +95,7 @@ client.once("ready", async () => {
   guildCreateListener(client);
   await recordProcessBoot(client).catch((err) => console.error("[crimeFamily] recordProcessBoot failed:", err));
   initScheduler(client);
+  startHeartbeat(client);
 
   // Registered globally rather than per guild: one API call instead of one per
   // guild, which matters at 100+ guilds and avoids rate limiting every boot.
