@@ -1,12 +1,11 @@
-// Reads the Heroku account's credit, invoices and Eco hours, and prints one
+// Reads the Heroku account's credit and invoices, and prints one
 // line per problem. Prints nothing when all is well. The workflow turns any
 // output into a GitHub issue, which is what emails the owner.
 //
 // Needs HEROKU_API_KEY. Run: node scripts/herokuBillingCheck.mjs
 
-const LOW_CREDIT_CENTS = 2500; // about three months at the ~$8/month we run
+const LOW_CREDIT_CENTS = 5000; // about three months at the ~$17/month we run (two Basic dynos + Redis)
 const EXPIRY_WARNING_DAYS = 45;
-const ECO_HOURS_WARNING = 0.85; // once Eco hours run out, every Eco dyno sleeps, the bot included
 
 const key = process.env.HEROKU_API_KEY;
 if (!key) throw new Error("HEROKU_API_KEY is not set");
@@ -41,16 +40,6 @@ for (const c of live) {
 const invoices = await heroku("/account/invoices");
 for (const inv of invoices.filter((i) => i.total > 0)) {
     problems.push(`Invoice for ${inv.period_start} to ${inv.period_end} bills ${dollars(inv.total)} to the card.`);
-}
-
-const account = await heroku("/account");
-const quota = await heroku(`/accounts/${account.id}/actions/get-quota`, "3.account-quotas");
-const used = quota.quota_used / quota.account_quota;
-if (used >= ECO_HOURS_WARNING) {
-    problems.push(
-        `Eco hours are ${(used * 100).toFixed(0)}% used (${(quota.quota_used / 3600).toFixed(0)} of ${quota.account_quota / 3600}). ` +
-            "At 100% every Eco dyno sleeps until next month, the bot included.",
-    );
 }
 
 for (const p of problems) console.log(`- ${p}`);

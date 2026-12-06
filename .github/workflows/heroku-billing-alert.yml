@@ -1,8 +1,7 @@
 name: Heroku billing alert
 
 # Opens an issue assigned to the owner (GitHub emails on assignment) when the Heroku student credit runs
-# low or nears expiry, when an invoice would charge the card, or when Eco
-# hours are nearly gone. To stop all spending, run:
+# low or nears expiry, or when an invoice would charge the card. To stop all spending, run:
 #   heroku ps:scale web=0 worker=0 -a fortuna-bot
 
 on:
@@ -23,7 +22,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Check credit, invoices and Eco hours
+      - name: Check credit and invoices
         id: check
         env:
           HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
