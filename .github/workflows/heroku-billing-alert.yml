@@ -1,0 +1,55 @@
+name: Heroku billing alert
+
+# Opens an issue (GitHub emails the owner) when the Heroku student credit runs
+# low or nears expiry, when an invoice would charge the card, or when Eco
+# hours are nearly gone. To stop all spending, run:
+#   heroku ps:scale web=0 worker=0 -a fortuna-bot
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # daily, 09:00 IST
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check credit, invoices and Eco hours
+        id: check
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/herokuBillingCheck.mjs > problems.txt
+          cat problems.txt
+
+      - name: Open an issue
+        if: hashFiles('problems.txt') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -s problems.txt ] || exit 0
+          # One open alert at a time. A new one appears only after you close it.
+          if [ -n "$(gh issue list --label heroku-billing --state open --json number --jq '.[].number')" ]; then
+            echo "An alert issue is already open."
+            exit 0
+          fi
+          gh label create heroku-billing --color B60205 --force
+          {
+            echo "The daily Heroku billing check found:"
+            echo
+            cat problems.txt
+            echo
+            echo 'To stop all spending: `heroku ps:scale web=0 worker=0 -a fortuna-bot`'
+          } > body.md
+          gh issue create --title "Heroku billing needs attention" --label heroku-billing --body-file body.md
