@@ -19,7 +19,7 @@
     "gen:pixel-assets": "ts-node --transpile-only src/scripts/generatePixelAssets.ts",
     "validate:slash": "ts-node --transpile-only src/scripts/validateSlashCommands.ts",
     "start": "node dist/index.js",
-    "heroku-postbuild": "npm run build && npm --prefix dashboard ci --include=dev && npm --prefix dashboard run build && npm --prefix dashboard prune --omit=dev && rm -rf dashboard/.next/cache",
+    "heroku-postbuild": "npm run build && npm --prefix dashboard ci --include=dev && npm --prefix dashboard run build && npm --prefix dashboard prune --omit=dev && rm -rf dashboard/.next/cache dashboard/node_modules/@next/swc-*",
     "prisma:push": "npx prisma db push",
     "prisma:generate": "npx prisma generate",
     "prisma:studio": "npx prisma studio",
