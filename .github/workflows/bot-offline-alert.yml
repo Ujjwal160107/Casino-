@@ -1,0 +1,53 @@
+name: Bot offline alert
+
+# Opens an issue assigned to the owner (GitHub emails on assignment) when the
+# bot's worker dyno is down, and closes it with a comment once it is back.
+# GitHub may delay scheduled runs by several minutes under load.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: bot-offline-alert
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check the worker dyno
+        env:
+          HEROKU_API_KEY: ${{ secrets.HEROKU_API_KEY }}
+        run: node scripts/herokuBotStatus.mjs > status.txt && cat status.txt
+
+      - name: Open or close the alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          open=$(gh issue list --label bot-offline --state open --json number --jq '.[0].number // empty')
+          if [ -s status.txt ] && [ -z "$open" ]; then
+            gh label create bot-offline --color B60205 --force
+            {
+              echo "Fortuna is offline."
+              echo
+              cat status.txt
+              echo
+              echo 'Restart: `heroku ps:restart worker -a fortuna-bot`'
+            } > body.md
+            gh issue create --title "Fortuna bot is offline" --label bot-offline --assignee "$OWNER" --body-file body.md
+          elif [ ! -s status.txt ] && [ -n "$open" ]; then
+            gh issue close "$open" --comment "Fortuna is back online."
+          fi

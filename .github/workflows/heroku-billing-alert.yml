@@ -1,6 +1,6 @@
 name: Heroku billing alert
 
-# Opens an issue (GitHub emails the owner) when the Heroku student credit runs
+# Opens an issue assigned to the owner (GitHub emails on assignment) when the Heroku student credit runs
 # low or nears expiry, when an invoice would charge the card, or when Eco
 # hours are nearly gone. To stop all spending, run:
 #   heroku ps:scale web=0 worker=0 -a fortuna-bot
@@ -36,6 +36,7 @@ jobs:
         if: hashFiles('problems.txt') != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
           [ -s problems.txt ] || exit 0
@@ -52,4 +53,4 @@ jobs:
             echo
             echo 'To stop all spending: `heroku ps:scale web=0 worker=0 -a fortuna-bot`'
           } > body.md
-          gh issue create --title "Heroku billing needs attention" --label heroku-billing --body-file body.md
+          gh issue create --title "Heroku billing needs attention" --label heroku-billing --assignee "$OWNER" --body-file body.md
