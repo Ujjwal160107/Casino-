@@ -7,11 +7,13 @@ import {
 } from "../data/crimeMinigameCatalog";
 import { getCrimeByKey } from "../data/crimeCatalog";
 import { shuffle } from "../utils/shuffle";
+import type { HeistState } from "../heist/types";
+import { ALARM_MS, MAX_GAP_MS } from "../heist/rules";
 
 // A run is kept well past the 1h crime cooldown so a run the player walked away
 // from is still there to be settled (fined) the next time they open `crime`.
 const RUN_TTL = 7 * 24 * 60 * 60;
-const RUN_KEY = (userId: string) => `crime_run:${userId}`;
+export const RUN_KEY = (userId: string) => `crime_run:${userId}`;
 
 export interface CrimeRun {
   runId: string;
@@ -23,6 +25,8 @@ export interface CrimeRun {
   boardSessionId?: string;
   /** Catalog option index shown at each button position for the current stage. */
   optionOrder?: number[];
+  /** Set on a heist run; text-stage runs leave it unset. */
+  heist?: HeistState;
 }
 
 export type StageAnswerResult =
@@ -66,7 +70,7 @@ function correctOptionLabel(stageDef: CrimeMinigameStage): string {
   return stageDef.options.find((o) => o.correct)?.label ?? "Unknown";
 }
 
-async function persistRun(run: CrimeRun): Promise<void> {
+export async function persistRun(run: CrimeRun): Promise<void> {
   await redisService.set(RUN_KEY(run.ownerId), run, RUN_TTL);
 }
 
@@ -79,7 +83,7 @@ if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 if ARGV[2] == '' then redis.call('DEL', KEYS[1]) else redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
 return 1`;
 
-async function swapRun(ownerId: string, expectedRaw: string, next: CrimeRun | null): Promise<boolean> {
+export async function swapRun(ownerId: string, expectedRaw: string, next: CrimeRun | null): Promise<boolean> {
   const won = await redisService
     .getInstance()
     .eval(RUN_CAS_SCRIPT, 1, RUN_KEY(ownerId), expectedRaw, next ? JSON.stringify(next) : "", RUN_TTL);
@@ -95,8 +99,14 @@ export async function claimAbandonedCrimeRun(userId: string): Promise<CrimeRun |
   const raw = await redisService.getInstance().get(RUN_KEY(userId));
   if (!raw) return null;
   const run = JSON.parse(raw) as CrimeRun;
-  const stage = getCurrentStageForRun(run);
-  if (stage && !isStageTimedOut(run, stage)) return null;
+  if (run.heist) {
+    // The alarm clock only runs while the bot is up: a paused run is resumed, not fined.
+    const gap = Math.min(Math.max(0, Date.now() - run.heist.lastEventAt), MAX_GAP_MS);
+    if (run.heist.activeMs + gap < ALARM_MS) return null;
+  } else {
+    const stage = getCurrentStageForRun(run);
+    if (stage && !isStageTimedOut(run, stage)) return null;
+  }
   return (await swapRun(userId, raw, null)) ? run : null;
 }
 

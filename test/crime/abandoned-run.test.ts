@@ -5,6 +5,7 @@ import { settleAbandonedCrimeRun } from "../../src/services/crimeService";
 import { CRIME_MINIGAME_CATALOG } from "../../src/data/crimeMinigameCatalog";
 import { getCrimeByKey } from "../../src/data/crimeCatalog";
 import { redisService } from "../../src/services/redisService";
+import { startHeistRun } from "../../src/heist/heistRunService";
 
 // Never answering a stage used to cost nothing: the run just expired, with no
 // fine and no jail roll. An abandoned run is now settled as a failure the next
@@ -58,5 +59,35 @@ describe("abandoned crime run settlement", () => {
   it("keeps the run around past the 1h crime cooldown so it can be settled", async () => {
     await startCrimeRun(id, crimeKey, "g1");
     expect(await testRedis().ttl(`crime_run:${id}`)).toBeGreaterThan(3600);
+  });
+
+  // A heist's alarm clock pauses while the bot is down, so a run whose last
+  // event is old but whose active time is short is resumed, never fined.
+  it("leaves a paused heist run alone", async () => {
+    const run = await startHeistRun(id, "bait_warehouse_heist", "g1");
+    await redisService.set(`crime_run:${id}`, {
+      ...run,
+      stageStartedAt: Date.now() - 60 * 60 * 1000,
+      heist: { ...run.heist!, activeMs: 30_000, lastEventAt: Date.now() - 60 * 60 * 1000 },
+    }, 900);
+    expect(await settleAbandonedCrimeRun(id, "u", "g1")).toBeNull();
+    expect(await getCrimeRun(id)).not.toBeNull();
+    expect(await wallet()).toBe(START);
+  });
+
+  it("fines a heist run past its alarm, exactly once", async () => {
+    const run = await startHeistRun(id, "bait_warehouse_heist", "g1");
+    await redisService.set(`crime_run:${id}`, {
+      ...run,
+      heist: { ...run.heist!, activeMs: 179_000, lastEventAt: Date.now() - 5_000 },
+    }, 900);
+    const [a, b] = await Promise.all([
+      settleAbandonedCrimeRun(id, "u", "g1"),
+      settleAbandonedCrimeRun(id, "u", "g1"),
+    ]);
+    const settled = [a, b].filter(Boolean);
+    expect(settled).toHaveLength(1);
+    expect(settled[0]!.success).toBe(false);
+    expect(await getCrimeRun(id)).toBeNull();
   });
 });
