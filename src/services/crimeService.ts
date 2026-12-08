@@ -212,6 +212,8 @@ export async function resolveCrimeSuccess(
   username: string,
   crimeKey: string,
   _guildId: string,
+  /** Extra payout factor, e.g. the heist's speed bonus. */
+  payoutMultiplier = 1,
 ): Promise<CrimeExecuteResult> {
   const crime = getCrimeByKey(crimeKey);
   if (!crime) throw new Error("Unknown crime.");
@@ -225,7 +227,7 @@ export async function resolveCrimeSuccess(
   const crownMult = await checkCrownOfGreed(userId);
   const devilReduction = await checkDevilContract(userId);
   const payoutMult = 1 + payoutBonus;
-  const amount = Math.floor(randomInt(crime.payoutMin, crime.payoutMax) * payoutMult * crownMult * devilReduction);
+  const amount = Math.floor(randomInt(crime.payoutMin, crime.payoutMax) * payoutMult * crownMult * devilReduction * payoutMultiplier);
   const result = await addBalance(userId, username, amount, "crime_income", { command: "crime", crimeKey }, true);
 
   const heat = await addCrimeHeat(userId, TAX_CONFIG.crimeHeatGain * crime.heatMultiplier);
