@@ -275,7 +275,16 @@ export async function handleCrimeInteraction(interaction: Interaction) {
       const crime = getCrimeByKey(crimeKey)!;
       if (isHeistCrimeFor(ownerId, crimeKey)) {
         const heistRun = await startHeistRun(ownerId, crimeKey, interaction.guild.id, sessionId);
-        await showHeist(heistRun, heistContext(interaction, crime.name));
+        try {
+          await showHeist(heistRun, heistContext(interaction, crime.name));
+        } catch (err) {
+          // The run is saved and its clock armed: the next step redraws the map.
+          console.error("heist: first draw failed:", err);
+          await safeFollowUp(interaction, {
+            content: "The heist map failed to load. It will retry in a moment, or run `crime` to resume.",
+            flags: MessageFlags.Ephemeral,
+          });
+        }
         return;
       }
       const { run, stage } = await startCrimeRun(ownerId, crimeKey, interaction.guild.id, sessionId);

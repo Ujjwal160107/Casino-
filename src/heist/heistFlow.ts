@@ -21,12 +21,14 @@ export interface HeistContext {
 const replaceFrame = (payload: object) => ({ ...payload, attachments: [] });
 
 /** Draws the map and arms the idle step against it. */
+// The clock is armed before the edit, so a failed draw still leaves the run
+// stepping (the next tick redraws), and an older turn can never displace it.
 export async function showHeist(run: CrimeRun, ctx: HeistContext): Promise<void> {
-  await ctx.edit(replaceFrame(await buildHeistPayload(run, ctx.crimeName)));
   const turn = run.heist!.turn;
-  armIdleClock(run.runId, async () => {
+  armIdleClock(run.runId, turn, async () => {
     await onStep(await idleTickHeist(ctx.ownerId, run.runId, turn), ctx);
   });
+  await ctx.edit(replaceFrame(await buildHeistPayload(run, ctx.crimeName)));
 }
 
 /** Applies a D-pad press. Returns false when the press was stale or lost a race. */

@@ -8,7 +8,7 @@ import {
 import { getCrimeByKey } from "../data/crimeCatalog";
 import { shuffle } from "../utils/shuffle";
 import type { HeistState } from "../heist/types";
-import { ALARM_MS, MAX_GAP_MS } from "../heist/rules";
+import { ALARM_MS, activeMsAt } from "../heist/rules";
 
 // A run is kept well past the 1h crime cooldown so a run the player walked away
 // from is still there to be settled (fined) the next time they open `crime`.
@@ -101,8 +101,7 @@ export async function claimAbandonedCrimeRun(userId: string): Promise<CrimeRun |
   const run = JSON.parse(raw) as CrimeRun;
   if (run.heist) {
     // The alarm clock only runs while the bot is up: a paused run is resumed, not fined.
-    const gap = Math.min(Math.max(0, Date.now() - run.heist.lastEventAt), MAX_GAP_MS);
-    if (run.heist.activeMs + gap < ALARM_MS) return null;
+    if (activeMsAt(run.heist, Date.now()) < ALARM_MS) return null;
   } else {
     const stage = getCurrentStageForRun(run);
     if (stage && !isStageTimedOut(run, stage)) return null;

@@ -141,15 +141,21 @@ describe("heist rules", () => {
     expect(applyMove(s, OPEN, "right", keepGoing, NOW).outcome).toBe("escaped_empty");
   });
 
-  it("clock counts at most 10 s per gap", () => {
+  it("clock counts a normal gap in full", () => {
+    const n = applyMove(state(OPEN, { lastEventAt: NOW - 4_000 }), OPEN, "right", keepGoing, NOW);
+    expect(n.activeMs).toBe(4_000);
+  });
+
+  it("a gap over 10 s is downtime and adds nothing", () => {
     const s = state(OPEN, { lastEventAt: NOW - 60_000 });
     const n = applyMove(s, OPEN, "right", keepGoing, NOW);
-    expect(n.activeMs).toBe(10_000);
+    expect(n.activeMs).toBe(0);
     expect(n.lastEventAt).toBe(NOW);
   });
 
   it("alarm: activeMs reaching 180 000 sets outcome alarm", () => {
     const s = state(OPEN, { activeMs: 175_000, lastEventAt: NOW - 6_000 });
+    expect(applyMove({ ...s, lastEventAt: NOW - 60_000 }, OPEN, "right", keepGoing, NOW).outcome).not.toBe("alarm");
     expect(applyMove(s, OPEN, "right", keepGoing, NOW).outcome).toBe("alarm");
   });
 

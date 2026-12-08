@@ -155,4 +155,33 @@ describe("heist in the crime flow", () => {
     expect(i.editReply.mock.calls.length).toBe(edits + 1);
     disarmIdleClock(before.runId);
   });
+
+  it("opening crime while the run's clock is live points to the map instead of re-arming it", async () => {
+    await session(tester);
+    const i = fakeButton(`crime:confirm:${tester}:s1:${KEY}`, { userId: tester });
+    await handleCrimeInteraction(i);
+    const run = (await getCrimeRun(tester))!;
+    const { message, reply } = fakeMessage("!crime", { authorId: tester, guildId: "g1" });
+    await handleCrime(message);
+    const text = JSON.stringify(reply.mock.calls[0][0]);
+    expect(text).not.toContain("crime:hz:");
+    expect(text).toContain("already");
+    disarmIdleClock(run.runId);
+  });
+
+  it("a failed first draw keeps the run playable and tells the player to resume", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await session(tester);
+    const i = fakeButton(`crime:confirm:${tester}:s1:${KEY}`, { userId: tester });
+    i.editReply.mockRejectedValueOnce(Object.assign(new Error("Discord 503"), { status: 503 }));
+    await handleCrimeInteraction(i);
+    const run = (await getCrimeRun(tester))!;
+    expect(run.heist?.outcome).toBe("playing");
+    expect(said(i)).not.toContain("Crime Failed");
+    expect(said(i)).toContain("resume");
+    // The idle clock still runs, so the next step redraws the map.
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.waitFor(() => expect(said(i)).toContain("crime:hz:"));
+    disarmIdleClock(run.runId);
+  });
 });

@@ -106,8 +106,14 @@ function guardTurn(s: HeistState, room: Room, rng: Rng): HeistState {
   };
 }
 
+/** Active time at `now`. A gap over MAX_GAP_MS means the bot was down, so it adds nothing. */
+export function activeMsAt(s: Pick<HeistState, "activeMs" | "lastEventAt">, now: number): number {
+  const gap = Math.max(0, now - s.lastEventAt);
+  return s.activeMs + (gap > MAX_GAP_MS ? 0 : gap);
+}
+
 function tickClock(s: HeistState, now: number): HeistState {
-  const activeMs = s.activeMs + Math.min(Math.max(0, now - s.lastEventAt), MAX_GAP_MS);
+  const activeMs = activeMsAt(s, now);
   return { ...s, activeMs, lastEventAt: now, outcome: activeMs >= ALARM_MS ? "alarm" : s.outcome };
 }
 
