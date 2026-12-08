@@ -29,6 +29,7 @@ import {
 import { initScheduler } from "./scheduler";
 import { recordProcessBoot } from "./services/processBootService";
 import { startHeartbeat } from "./services/heartbeatService";
+import { startTopggStats } from "./services/topggStatsService";
 import { backfillStarterChickens } from "./services/starterChickenService";
 import { handleSlashCommand } from "./slash/handle";
 import { buildCommand, SPECS } from "./slash/registry";
@@ -72,7 +73,7 @@ client.on("error", (err) => {
 client.once("ready", async () => {
   console.log(`Logged in as ${client.user?.tag}`);
   // Custom shows the text as-is, without a "Playing" prefix.
-  client.user?.setActivity({ name: "Crime Families", type: ActivityType.Custom, state: "🆕 Crime Families are here! Type !crew to check it out" });
+  client.user?.setActivity({ name: "Crime Families", type: ActivityType.Custom, state: "🆕 Crime Families are here! Type /crew to check it out" });
 
   try {
     await prisma.$connect();
@@ -96,6 +97,7 @@ client.once("ready", async () => {
   await recordProcessBoot(client).catch((err) => console.error("[crimeFamily] recordProcessBoot failed:", err));
   initScheduler(client);
   startHeartbeat(client);
+  startTopggStats(client);
 
   // Registered globally rather than per guild: one API call instead of one per
   // guild, which matters at 100+ guilds and avoids rate limiting every boot.
