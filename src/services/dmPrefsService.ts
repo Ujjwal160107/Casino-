@@ -12,14 +12,14 @@ export type DmNoticeGroup = "cooldown" | "account";
  * the order the settings panel renders.
  */
 export const DM_NOTICE_TYPES = {
-  daily: { label: "Daily reward", command: "!daily", group: "cooldown" },
-  weekly: { label: "Weekly reward", command: "!weekly", group: "cooldown" },
-  monthly: { label: "Monthly reward", command: "!monthly", group: "cooldown" },
-  crime: { label: "Crime board", command: "!crime", group: "cooldown" },
-  caper: { label: "Crew heist", command: "!heist", group: "cooldown" },
-  hunt: { label: "Hunt", command: "!hunt", group: "cooldown" },
-  work: { label: "Work shift", command: "!work", group: "cooldown" },
-  vote: { label: "Vote", command: "!vote", group: "cooldown" },
+  daily: { label: "Daily reward", command: "/daily", group: "cooldown" },
+  weekly: { label: "Weekly reward", command: "/weekly", group: "cooldown" },
+  monthly: { label: "Monthly reward", command: "/monthly", group: "cooldown" },
+  crime: { label: "Crime board", command: "/crime", group: "cooldown" },
+  caper: { label: "Crew heist", command: "/heist", group: "cooldown" },
+  hunt: { label: "Hunt", command: "/hunt", group: "cooldown" },
+  work: { label: "Work shift", command: "/work", group: "cooldown" },
+  vote: { label: "Vote", command: "/vote", group: "cooldown" },
   card: { label: "Card statements", group: "account" },
   market: { label: "Market sales", group: "account" },
   investment: { label: "Investment payouts", group: "account" },
@@ -27,6 +27,7 @@ export const DM_NOTICE_TYPES = {
   caper_lobby: { label: "Crew heist lobby", group: "account" },
   turf: { label: "Turf wars", group: "account" },
   recruit: { label: "Family applications", group: "account" },
+  news: { label: "Fortuna news", group: "account", optIn: true },
 } as const;
 
 export type DmNoticeType = keyof typeof DM_NOTICE_TYPES;
@@ -52,25 +53,35 @@ export function noticeTypesInGroup(group: DmNoticeGroup): DmNoticeType[] {
 
 export const MAX_DM_FAILS = 3;
 
-export type DmPrefs = { remindersEnabled: boolean; disabledReminders: string[] };
+export type DmPrefs = { remindersEnabled: boolean; disabledReminders: string[]; newsOptIn?: boolean };
 
 export async function getDmPrefs(discordId: string): Promise<DmPrefs> {
   const user = await prisma.user.findUnique({
     where: { discordId },
-    select: { remindersEnabled: true, disabledReminders: true },
+    select: { remindersEnabled: true, disabledReminders: true, newsOptIn: true },
   });
   return {
     remindersEnabled: user?.remindersEnabled ?? true,
     disabledReminders: user?.disabledReminders ?? [],
+    newsOptIn: user?.newsOptIn ?? false,
   };
 }
 
 export function isNoticeEnabled(prefs: DmPrefs, type: DmNoticeType): boolean {
-  return prefs.remindersEnabled && !prefs.disabledReminders.includes(type);
+  if (!prefs.remindersEnabled) return false;
+  return isOptIn(type) ? prefs.newsOptIn === true : !prefs.disabledReminders.includes(type);
 }
+
+// Opt-in notices are off until asked for. "news" is the only one, so it has
+// its own field rather than a list.
+const isOptIn = (type: DmNoticeType) => "optIn" in DM_NOTICE_TYPES[type];
 
 /** Toggle one type. Returns the NEW enabled state of that type. */
 export async function setNoticeTypeEnabled(discordId: string, type: DmNoticeType, enabled: boolean): Promise<boolean> {
+  if (isOptIn(type)) {
+    await prisma.user.update({ where: { discordId }, data: { newsOptIn: enabled } });
+    return enabled;
+  }
   const prefs = await getDmPrefs(discordId);
   const disabled = new Set(prefs.disabledReminders);
   if (enabled) disabled.delete(type);

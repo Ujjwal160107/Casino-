@@ -37,7 +37,7 @@ const economy: ModuleDoc = {
           ["!daily", "100,000", "24h", "none"],
           ["!weekly", "800,000", "7 days", "8%"],
           ["!monthly", "4,000,000", "30 days", "8%"],
-          ["!vote (top.gg)", "5,000", "12h", "none"],
+          ["!vote (top.gg)", "100,000", "12h", "none"],
         ],
       },
       note: "!vote reminder toggles a DM ping when your next vote is ready. Missed claims don't accumulate — an unclaimed day is gone.",
@@ -73,7 +73,7 @@ const economy: ModuleDoc = {
     {
       heading: "Getting better with money",
       body: [
-        "Claim discipline beats grinding: daily plus two votes is 110,000 per day untaxed — with weekly and monthly on top, the claim checklist alone clears 7,000,000 a month before you play a single hand. Set the vote reminder and never skip it.",
+        "Claim discipline beats grinding: daily plus two votes is 300,000 per day untaxed — with weekly and monthly on top, the claim checklist alone clears 15,000,000 a month before you play a single hand. Set the vote reminder and never skip it.",
         "Batch your multipliers: hold your !monthly until you own a Counterfeit Kit and Crown of Greed, then claim all four paychecks inside one Tax Shield hour. Same claims, ~60% more money.",
         "The wallet is a working balance, not a savings account. Keep it at what you plan to bet or spend today; everything else goes to the bank, then into fixed deposits. Every rob report you ever read will be about someone who didn't.",
         "Watch the two leaks: a delinquent card's 25% garnish and untreated stress silently eat more than taxes ever will. The Bank & Credit and Jobs docs cover both cures.",
@@ -99,7 +99,7 @@ const economy: ModuleDoc = {
     "!deposit all after every session. Every rob and every raid in Fortuna's history hit a wallet, never a bank.",
     "Tax Shield costs 10,000 and saves 320,000 on a single !monthly. It's not an item, it's a coupon.",
     "beg and slut have zero downside — failures cost nothing. Spam them between cooldowns forever.",
-    "The vote paycheck is small but its 12-hour cycle means it doubles daily — and it's tax-free like !daily.",
+    "The vote paycheck matches !daily and its 12-hour cycle means you can claim it twice a day — tax-free.",
     "Check !profile's Wealth page before big decisions — it's the only view that nets your card debt out of what you think you're worth.",
   ],
 };

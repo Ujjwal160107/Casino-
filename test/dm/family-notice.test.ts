@@ -57,7 +57,7 @@ const CAPER = "65f0000000000000000000aa";
 
 describe("caper DM notices (13.4)", () => {
   it("caper is a cooldown reminder for !heist; caper_lobby is an account notice with no command", () => {
-    expect(DM_NOTICE_TYPES.caper).toEqual({ label: "Crew heist", command: "!heist", group: "cooldown" });
+    expect(DM_NOTICE_TYPES.caper).toEqual({ label: "Crew heist", command: "/heist", group: "cooldown" });
     expect(isCooldownReminderType("caper")).toBe(true);
     expect(DM_NOTICE_TYPES.caper_lobby).toEqual({ label: "Crew heist lobby", group: "account" });
     expect(isCooldownReminderType("caper_lobby")).toBe(false);
@@ -95,9 +95,9 @@ describe("recruit DM notices (amendment 8.10)", () => {
     expect(DM_NOTICE_TYPES.recruit).toEqual({ label: "Family applications", group: "account" });
     expect(isCooldownReminderType("recruit")).toBe(false);
   });
-  it("the settings panel is 31 components with DMs on and 32 off", () => {
-    expect(count(buildSettingsPayload("o", { remindersEnabled: true, disabledReminders: [] }).components[0].toJSON())).toBe(31);
-    expect(count(buildSettingsPayload("o", { remindersEnabled: false, disabledReminders: [] }).components[0].toJSON())).toBe(32);
+  it("the settings panel is 32 components with DMs on and 33 off", () => {
+    expect(count(buildSettingsPayload("o", { remindersEnabled: true, disabledReminders: [] }).components[0].toJSON())).toBe(32);
+    expect(count(buildSettingsPayload("o", { remindersEnabled: false, disabledReminders: [] }).components[0].toJSON())).toBe(33);
   });
   it("officer digests: one DM per officer per 6-hour window, and only for new applications", async () => {
     await resetFamilies();

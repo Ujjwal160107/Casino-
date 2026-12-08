@@ -35,6 +35,7 @@ import { handleSetMoney } from "./commands/admin/setMoney";
 import { handleRemoveMoney } from "./commands/admin/removeMoney";
 import { handleResetEconomy } from "./commands/admin/resetEconomy";
 import { handleGlobalAnnouncementPreview, handleGlobalAnnouncementSend } from "./commands/admin/globalAnnouncement";
+import { handleNews } from "./commands/admin/news";
 import { handleBet, handleRouletteMenu } from "./commands/games/roulette";
 import { handleBlackjack } from "./commands/games/blackjack";
 import { handleCoinflip } from "./commands/games/coinflip";
@@ -445,6 +446,8 @@ export async function routeMessage(client: Client, message: Message, prefix: str
       return handleRemoveMoney(message, args);
     case "reset-economy":
       return handleResetEconomy(message, args);
+    case "news":
+      return handleNews(message, args);
     case "global-announcement-preview":
     case "fortuna-global-preview":
       return handleGlobalAnnouncementPreview(message);

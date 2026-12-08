@@ -12,15 +12,15 @@ describe("cooldownNotice", () => {
     expect(containerThumb(c)).toBe(getEmoteUrl(Mascot.Emotes.Cooldown));
     const t = containerText(c);
     expect(t).toContain("## Cooldown lifted!");
-    expect(t).toContain("Your **daily reward** is ready. Use `!daily`.");
-    expect(t).toContain("-# Manage these DMs with `!settings` in any server with Fortuna.");
+    expect(t).toContain("Your **daily reward** is ready. Use `/daily`.");
+    expect(t).toContain("-# Manage these DMs with `/settings` in any server with Fortuna.");
   });
 
   it("several types become a bullet list", () => {
     const t = containerText(cooldownNotice(["daily", "work"]));
     expect(t).toContain("## Cooldowns lifted!");
-    expect(t).toContain("• **Daily reward** — `!daily`");
-    expect(t).toContain("• **Work shift** — `!work`");
+    expect(t).toContain("• **Daily reward** — `/daily`");
+    expect(t).toContain("• **Work shift** — `/work`");
   });
 });
 

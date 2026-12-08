@@ -21,7 +21,7 @@ describe("marketSaleNotice", () => {
     expect(t).toContain(
       `**2× Wooden Rifle** sold for **${fmtCurrency(100_000)}**. After the **${fmtCurrency(10_000)}** fee you received **${fmtCurrency(90_000)}**.`,
     );
-    expect(t).toContain("-# List more in `!market`. Manage these DMs with `!settings`.");
+    expect(t).toContain("-# List more in `!market`. Manage these DMs with `/settings`.");
     expect(t).not.toContain("delinquent card");
   });
 

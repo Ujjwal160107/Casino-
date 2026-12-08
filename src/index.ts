@@ -33,7 +33,7 @@ import { startTopggStats } from "./services/topggStatsService";
 import { backfillStarterChickens } from "./services/starterChickenService";
 import { handleSlashCommand } from "./slash/handle";
 import { buildCommand, SPECS } from "./slash/registry";
-import { notifyMarketSale } from "./services/dmNoticeService";
+import { notifyMarketSale, NEWS_JOIN_ID } from "./services/dmNoticeService";
 import { activeBanMessage } from "./services/banService";
 
 const token = process.env.DISCORD_TOKEN;
@@ -217,6 +217,11 @@ client.on("interactionCreate", async (interaction: Interaction) => {
     if (id.startsWith("tut:")) {
       const { handleTutorialInteraction } = require("./commands/general/tutorial");
       return await handleTutorialInteraction(interaction);
+    }
+
+    if (id === NEWS_JOIN_ID && interaction.isButton()) {
+      const { handleNewsJoin } = require("./handlers/newsInteractionHandler");
+      return await handleNewsJoin(interaction);
     }
 
     if (id.startsWith("settings:")) {

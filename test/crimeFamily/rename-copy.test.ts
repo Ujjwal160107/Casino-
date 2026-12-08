@@ -46,7 +46,7 @@ describe("Crew Heist rename (amendment 9)", () => {
       dm.turfNeglectNotice({ racketName: "Docks", strikes: 1, max: 3 }),
     ];
     for (const c of built) expect(visibleText(c)).not.toMatch(OLD);
-    expect(DM_NOTICE_TYPES.caper).toEqual({ label: "Crew heist", command: "!heist", group: "cooldown" });
+    expect(DM_NOTICE_TYPES.caper).toEqual({ label: "Crew heist", command: "/heist", group: "cooldown" });
     expect(DM_NOTICE_TYPES.caper_lobby.label).toBe("Crew heist lobby");
   });
   it("help, tutorial and slash say heist", () => {

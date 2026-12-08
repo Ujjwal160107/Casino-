@@ -1,4 +1,4 @@
-import { Client, ContainerBuilder, type ActionRowBuilder, type ButtonBuilder, type StringSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, type StringSelectMenuBuilder } from "discord.js";
 import { Mascot } from "../config/branding";
 import { noticeContainer, v2Reply, type StatusOptions } from "../utils/componentsV2";
 import { fmtAmount, fmtCurrency, fmtFortunes } from "../utils/format";
@@ -35,7 +35,7 @@ export async function sendDm(client: Client, userId: string, container: Containe
   }
 }
 
-const SETTINGS_HINT = "Manage these DMs with `!settings`";
+const SETTINGS_HINT = "Manage these DMs with `/settings`";
 
 /** Send and record the outcome against the strike count. Caller has already applied prefs. */
 async function deliverCounted(client: Client, discordId: string, container: ContainerBuilder): Promise<void> {
@@ -556,4 +556,31 @@ export function turfLeagueMoveNotice(v: { leagueName: string; lines: string[]; n
 /** A census move (amendment 6.9): a rebalance, or a re-placement after the family's city closed. */
 export function turfCityMovedNotice(v: { cityLabel: string }): ContainerBuilder {
   return familyNotice("war", "New city", `The league opened or closed a city; your family now plays in **${v.cityLabel}**.`);
+}
+
+// ---- News: the one broadcast. newsService decides who gets it. ----
+
+/** Change the id with the copy: players are remembered per id, so a new id reaches them again. */
+export const NEWS = { id: "2026-12-crime-families", teaser: "New: Crime Families. Try `/crew`." };
+
+export const NEWS_JOIN_ID = "news:join";
+
+export function newsRow(): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder().setLabel("Vote").setStyle(ButtonStyle.Link).setURL(Mascot.Links.Vote),
+    new ButtonBuilder().setLabel("Support server").setStyle(ButtonStyle.Link).setURL(Mascot.Links.Support),
+    new ButtonBuilder().setCustomId(NEWS_JOIN_ID).setLabel("Get news DMs").setStyle(ButtonStyle.Secondary),
+  );
+}
+
+export function newsNotice(): ContainerBuilder {
+  return noticeContainer(
+    Mascot.Emotes.FortunaSparkle,
+    "What's new in Fortuna",
+    "**Crime Families** are here. Start one, pull heists and fight for turf with `/crew`.\n\n" +
+      "**Vote for Fortuna** on top.gg, then run `/vote` to claim **100,000**, every 12 hours.\n\n" +
+      "**Join the support server** for updates, help and to tell us what to build next.",
+    `-# A one-off update. Press "Get news DMs" for future ones. ${SETTINGS_HINT} in any server with Fortuna.`,
+    newsRow(),
+  );
 }

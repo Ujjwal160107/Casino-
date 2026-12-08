@@ -11,11 +11,11 @@ describe("turf DM notices (13.4)", () => {
   it("turf is an account notice, with no command", () => {
     expect(DM_NOTICE_TYPES.turf).toEqual({ label: "Turf wars", group: "account" });
     expect(isCooldownReminderType("turf")).toBe(false);
-    expect(noticeTypesInGroup("account").slice(-2)).toEqual(["turf", "recruit"]);
+    expect(noticeTypesInGroup("account").slice(-3)).toEqual(["turf", "recruit", "news"]);
   });
-  it("the settings panel is 31 components with DMs on and 32 off (13.4, amendment 8.10)", () => {
-    expect(count(buildSettingsPayload("o", { remindersEnabled: true, disabledReminders: [] }).components[0].toJSON())).toBe(31);
-    expect(count(buildSettingsPayload("o", { remindersEnabled: false, disabledReminders: [] }).components[0].toJSON())).toBe(32);
+  it("the settings panel is 32 components with DMs on and 33 off (13.4, amendment 8.10)", () => {
+    expect(count(buildSettingsPayload("o", { remindersEnabled: true, disabledReminders: [] }).components[0].toJSON())).toBe(32);
+    expect(count(buildSettingsPayload("o", { remindersEnabled: false, disabledReminders: [] }).components[0].toJSON())).toBe(33);
   });
   it("outbid and neglect copy carry the facts; the thumbnail falls back to the Gun emote", () => {
     const c = turfOutbidNotice({ racketName: "Casino Row Protection", amount: 10_010_000, refunded: 9_100_000, bidClosesAt: new Date() });

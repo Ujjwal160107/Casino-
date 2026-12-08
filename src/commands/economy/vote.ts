@@ -11,7 +11,6 @@ import { getDmPrefs, isNoticeEnabled, setNoticeTypeEnabled } from "../../service
 import { conditionalClaim, userDateUnchanged } from "../../anticheat/claim";
 
 const TOPGG_BOT_ID = "1371816936857669702";
-const VOTE_LINK = `https://top.gg/bot/${TOPGG_BOT_ID}?s=0825a328ae527`;
 const REVIEW_LINK = `https://top.gg/bot/${TOPGG_BOT_ID}#reviews`; // Assuming this is correct based on user request
 const VOTE_REWARD = 100_000;
 
@@ -123,7 +122,7 @@ export async function handleVote(message: Message, args: string[]) {
         const container = infoContainer(
             `Vote for ${message.client.user?.username || "Us"}`,
             `Support the bot and earn **${voteReward.toLocaleString()} ${GLOBAL_CURRENCY_EMOJI}** every 12 hours!\n\n` +
-            `**[Click Here to Vote](${VOTE_LINK})**\n` +
+            `**[Click Here to Vote](${Mascot.Links.Vote})**\n` +
             `If you're enjoying Fortuna, please consider leaving a review!\n` +
             `**[Leave a Review](${REVIEW_LINK})**\n\n` +
             `**Instructions:**\n` +

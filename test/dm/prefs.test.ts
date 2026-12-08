@@ -17,7 +17,7 @@ import {
 describe("DM_NOTICE_TYPES registry", () => {
   it("splits cooldown types (with a command) from account types (without)", () => {
     expect(noticeTypesInGroup("cooldown")).toEqual(["daily", "weekly", "monthly", "crime", "caper", "hunt", "work", "vote"]);
-    expect(noticeTypesInGroup("account")).toEqual(["card", "market", "investment", "family", "caper_lobby", "turf", "recruit"]);
+    expect(noticeTypesInGroup("account")).toEqual(["card", "market", "investment", "family", "caper_lobby", "turf", "recruit", "news"]);
     for (const t of noticeTypesInGroup("cooldown")) expect(isCooldownReminderType(t)).toBe(true);
     for (const t of noticeTypesInGroup("account")) expect(isCooldownReminderType(t)).toBe(false);
   });
@@ -40,6 +40,14 @@ describe("DM prefs", () => {
     const prefs = await getDmPrefs(id);
     expect(prefs.remindersEnabled).toBe(true);
     expect(isNoticeEnabled(prefs, "card")).toBe(true);
+  });
+
+  it("news stays off until the player asks for it", async () => {
+    expect(isNoticeEnabled(await getDmPrefs(id), "news")).toBe(false);
+    await setNoticeTypeEnabled(id, "news", true);
+    expect(isNoticeEnabled(await getDmPrefs(id), "news")).toBe(true);
+    await setNoticeTypeEnabled(id, "news", false);
+    expect(isNoticeEnabled(await getDmPrefs(id), "news")).toBe(false);
   });
 
   it("toggling one type leaves the others alone", async () => {

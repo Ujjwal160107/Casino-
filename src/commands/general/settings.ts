@@ -139,7 +139,8 @@ export async function handleSettingsInteraction(interaction: ButtonInteraction) 
             return interaction.reply({ content: "Unknown setting.", flags: MessageFlags.Ephemeral }).catch(() => {});
         }
         const prefs = await getDmPrefs(ownerId);
-        const currentlyOn = !prefs.disabledReminders.includes(type);
+        // The master switch disables these buttons, so judge the type on its own.
+        const currentlyOn = isNoticeEnabled({ ...prefs, remindersEnabled: true }, type);
         await setNoticeTypeEnabled(ownerId, type, !currentlyOn);
     } else {
         return interaction.reply({ content: "Unknown setting.", flags: MessageFlags.Ephemeral }).catch(() => {});

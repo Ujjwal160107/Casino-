@@ -6,6 +6,7 @@ import { checkCounterfeitKit, checkCrownOfGreed, checkDevilContract } from "../.
 import { errorContainer, successContainer, v2Reply } from "../../utils/componentsV2";
 import { nextStepHint } from "../../config/nextSteps";
 import { fmtCurrency } from "../../utils/format";
+import { NEWS, newsRow } from "../../services/dmNoticeService";
 
 export async function handleDaily(message: Message) {
     const reward = TIME_GATED_REWARDS.daily;
@@ -31,8 +32,8 @@ export async function handleDaily(message: Message) {
 
     const container = successContainer(
         "Daily Reward Claimed!",
-        `You claimed **${fmtCurrency(result.appliedAmount)}** from your daily reward.${capNotice}\n**Wallet:** ${fmtCurrency(result.newBalance)}`,
-        { hint: nextStepHint("daily") }
+        `You claimed **${fmtCurrency(result.appliedAmount)}** from your daily reward.${capNotice}\n**Wallet:** ${fmtCurrency(result.newBalance)}\n\n${NEWS.teaser}`,
+        { hint: nextStepHint("daily"), row: newsRow() }
     );
 
     return message.reply(v2Reply(container));

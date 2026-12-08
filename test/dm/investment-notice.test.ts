@@ -35,7 +35,7 @@ function matured(
 describe("investment registry entry", () => {
   it("is an account notice with no command, listed after card and market", () => {
     expect(DM_NOTICE_TYPES.investment).toEqual({ label: "Investment payouts", group: "account" });
-    expect(noticeTypesInGroup("account")).toEqual(["card", "market", "investment", "family", "caper_lobby", "turf", "recruit"]);
+    expect(noticeTypesInGroup("account")).toEqual(["card", "market", "investment", "family", "caper_lobby", "turf", "recruit", "news"]);
   });
 });
 
@@ -52,7 +52,7 @@ describe("investmentMaturedNotice", () => {
     expect(t).toContain(`**RD** — ${fmtCurrency(50_000)} locked for 1 day → paid **${fmtCurrency(50_054)}** (+54 interest)`);
     expect(t).not.toContain("bank was full");
     expect(t).toContain("`!bank invest`");
-    expect(t).toContain("`!settings`");
+    expect(t).toContain("`/settings`");
   });
 
   it("adds the shortfall line only when the bank cap cut the payout", () => {

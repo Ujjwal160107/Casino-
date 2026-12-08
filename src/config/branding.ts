@@ -130,6 +130,7 @@ export const Mascot = {
     Links: {
         Dashboard: "https://fortunabot.dev/",
         Support: "https://discord.gg/sK66U3vx6S",
+        Vote: "https://top.gg/bot/1371816936857669702?s=0825a328ae527",
         Docs: "https://fortunabot.dev/docs",
         CommandList: "http://fortunabot.dev/docs/commands"
     }

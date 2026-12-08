@@ -64,7 +64,7 @@ describe("cardWeeklyNotice", () => {
   it("uses the Credit emote and points at card pay and settings", () => {
     const c = cardWeeklyNotice({ issued })!;
     expect(containerThumb(c)).toBe(getEmoteUrl(Mascot.Emotes.Credit));
-    expect(containerText(c)).toContain("-# Pay with `!card pay <amount>`. Manage these DMs with `!settings`.");
+    expect(containerText(c)).toContain("-# Pay with `!card pay <amount>`. Manage these DMs with `/settings`.");
   });
 });
 
