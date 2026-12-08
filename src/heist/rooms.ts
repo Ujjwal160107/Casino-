@@ -25,7 +25,7 @@ const GLYPH: Record<string, Cell> = { "#": "wall", ".": "floor", c: "cover", S: 
 
 // # wall · . floor · c cover · S start (left edge) · E exit (right edge).
 // Each background is drawn to match its layout exactly.
-function room(id: string, crimeKey: string, par: number, ascii: string[]): Room {
+export function parseRoom(id: string, crimeKey: string, par: number, ascii: string[]): Room {
   const cells = ascii.map((line) =>
     [...line].map((ch) => {
       const cell = GLYPH[ch];
@@ -37,7 +37,7 @@ function room(id: string, crimeKey: string, par: number, ascii: string[]): Room 
 }
 
 export const HEIST_ROOMS: readonly Room[] = [
-  room("warehouse_a", "bait_warehouse_heist", 18, [
+  parseRoom("warehouse_a", "bait_warehouse_heist", 18, [
     "#########",
     "S..c....#",
     "S.##..c.#",
@@ -46,7 +46,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S....c..#",
     "#########",
   ]),
-  room("warehouse_b", "bait_warehouse_heist", 18, [
+  parseRoom("warehouse_b", "bait_warehouse_heist", 18, [
     "#########",
     "S...#...#",
     "S.c.#.c.E",
@@ -55,7 +55,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S...#..c#",
     "#########",
   ]),
-  room("estate_a", "eclipse_night_rob", 22, [
+  parseRoom("estate_a", "eclipse_night_rob", 22, [
     "###########",
     "S...#.....#",
     "S.c.#.c.#.#",
@@ -65,7 +65,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.c...#..c#",
     "###########",
   ]),
-  room("estate_b", "eclipse_night_rob", 22, [
+  parseRoom("estate_b", "eclipse_night_rob", 22, [
     "###########",
     "S....#....#",
     "S.c..#.c..#",
@@ -75,7 +75,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S...c.#...E",
     "###########",
   ]),
-  room("vault_a", "bank_vault_heist", 26, [
+  parseRoom("vault_a", "bank_vault_heist", 26, [
     "#############",
     "S....#......#",
     "S.c..#.c.##.#",
@@ -86,7 +86,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.c.....c.#.#",
     "#############",
   ]),
-  room("vault_b", "bank_vault_heist", 26, [
+  parseRoom("vault_b", "bank_vault_heist", 26, [
     "#############",
     "S...#...#...#",
     "S.c.#.c.#.c.#",
