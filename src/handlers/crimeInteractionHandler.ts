@@ -18,8 +18,11 @@ import {
   buildCrimePrepPayload,
   buildCrimeResultPayload,
   buildCrimeStagePayload,
+  formatCrimeResultBody,
   parseCrimeCustomId,
 } from "../commands/economy/crimeUi";
+import { isHeistCrimeFor, startHeistRun } from "../heist/heistRunService";
+import { HeistContext, pressHeistAction, showHeist } from "../heist/heistFlow";
 import { fmtCurrency } from "../utils/format";
 import { Mascot } from "../config/branding";
 import { logToChannel } from "../utils/discordLogger";
@@ -30,7 +33,7 @@ import {
   safeReply,
 } from "../utils/interactionHelpers";
 import { getGuildPrefix } from "../utils/guildContext";
-import { TAX_CONFIG, GRINDING_COMMANDS } from "../utils/economyConfig";
+import { GRINDING_COMMANDS } from "../utils/economyConfig";
 import { getCrimeByKey } from "../data/crimeCatalog";
 import { getStageCountForTier, getStagesForCrime, hasMinigameCatalog } from "../data/crimeMinigameCatalog";
 
@@ -43,21 +46,17 @@ async function finishCrimeResult(
     ? `${Mascot.Emotes.Success} ${result.crime.name} — Success`
     : `${Mascot.Emotes.Fail} ${result.crime.name} — Failed`;
 
-  let body = result.message + extraNote;
-  body += `\n\n**Wallet:** ${fmtCurrency(result.newBalance)}`;
-  if (!result.success && result.newBankBalance !== undefined) {
-    body += `\n**Bank:** ${fmtCurrency(result.newBankBalance)}${result.newBankBalance < 0 ? " (Debt)" : ""}`;
-  }
-  if (result.success && result.heat !== undefined && result.heat >= TAX_CONFIG.raidHeatThreshold * 0.7) {
-    body += `\n**Heat:** ${result.heat} — your activity is drawing attention...`;
-  } else if (result.success && result.heat !== undefined) {
-    body += `\n**Heat:** ${result.heat}`;
-  }
+  const body = formatCrimeResultBody(result, extraNote);
 
   const accent = result.success ? 0x2ecc71 : 0xe74c3c;
   const outcome = result.success ? "success" : result.jailed ? "jailed" : undefined;
   const prefix = interaction.guild ? await getGuildPrefix(interaction.guild.id) : undefined;
   await safeEditReply(interaction, buildCrimeResultPayload(title, body, accent, outcome, prefix));
+  await logCrimeResult(interaction, result);
+}
+
+/** Posts big payouts and arrests to the guild's log channel. */
+async function logCrimeResult(interaction: ButtonInteraction, result: CrimeExecuteResult) {
 
   if (
     result.success &&
@@ -143,6 +142,28 @@ async function handleMinigameAnswer(
   await safeEditReply(interaction, buildCrimeStagePayload(result.run, nextStage, crime.name, total));
 }
 
+function heistContext(interaction: ButtonInteraction, crimeName: string): HeistContext {
+  return {
+    ownerId: interaction.user.id,
+    username: interaction.user.username,
+    guildId: interaction.guild!.id,
+    crimeName,
+    edit: (payload) => safeEditReply(interaction, payload as never),
+    log: (result) => logCrimeResult(interaction, result),
+  };
+}
+
+async function handleHeistPress(interaction: ButtonInteraction, parsed: ReturnType<typeof parseCrimeCustomId>) {
+  const { ownerId, runId, turn, move } = parsed;
+  const run = await getCrimeRun(ownerId);
+  const crime = run && getCrimeByKey(run.crimeKey);
+  const valid = !!run?.heist && !!crime && run.runId === runId && turn !== undefined && !!move
+    && await pressHeistAction(heistContext(interaction, crime.name), runId!, turn, move as never);
+  if (!valid) {
+    await safeFollowUp(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
+  }
+}
+
 export async function handleCrimeInteraction(interaction: Interaction) {
   if (!interaction.isButton() && !interaction.isStringSelectMenu()) return;
   if (!interaction.guild) return;
@@ -161,6 +182,17 @@ export async function handleCrimeInteraction(interaction: Interaction) {
     }
     if (!await ensureDeferredUpdate(interaction)) return;
     return handleMinigameAnswer(interaction, parsed);
+  }
+
+  if (parsed.action === "hz" && interaction.isButton()) {
+    if (interaction.user.id !== parsed.ownerId) {
+      return safeReply(interaction, {
+        content: "This heist is not yours.",
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+    if (!await ensureDeferredUpdate(interaction)) return;
+    return handleHeistPress(interaction, parsed);
   }
 
   const { action, ownerId, sessionId, crimeKey } = parsed;
@@ -241,6 +273,11 @@ export async function handleCrimeInteraction(interaction: Interaction) {
       await clearCrimeSession(ownerId);
 
       const crime = getCrimeByKey(crimeKey)!;
+      if (isHeistCrimeFor(ownerId, crimeKey)) {
+        const heistRun = await startHeistRun(ownerId, crimeKey, interaction.guild.id, sessionId);
+        await showHeist(heistRun, heistContext(interaction, crime.name));
+        return;
+      }
       const { run, stage } = await startCrimeRun(ownerId, crimeKey, interaction.guild.id, sessionId);
       const total = getStageCountForTier(crime.tier);
       await safeEditReply(interaction, buildCrimeStagePayload(run, stage, crime.name, total));

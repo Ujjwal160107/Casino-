@@ -16,6 +16,7 @@ import { getCrimeByKey } from "../../data/crimeCatalog";
 import { getCrimePrepItem } from "../../data/crimePrepWhitelist";
 import {
   computeCrimePreview,
+  CrimeExecuteResult,
   CrimeSession,
   getMissingRequiredItemNames,
   getOwnedPrepKeys,
@@ -25,6 +26,7 @@ import {
 import { CrimeRun, stageOptionOrder } from "../../services/crimeRunService";
 import { CrimeMinigameStage } from "../../data/crimeMinigameCatalog";
 import { fmtCurrency } from "../../utils/format";
+import { TAX_CONFIG } from "../../utils/economyConfig";
 import { formatDiscordRelativeTime } from "../../services/cooldownService";
 
 export const CRIME_V2_FLAGS = MessageFlags.IsComponentsV2 as const;
@@ -51,6 +53,19 @@ export function crimeMinigameCustomId(
 export function parseCrimeCustomId(customId: string) {
   const parts = customId.split(":");
   const action = parts[1] ?? "";
+  if (action === "hz") {
+    return {
+      action,
+      ownerId: parts[2] ?? "",
+      runId: parts[3] ?? "",
+      turn: Number(parts[4]),
+      move: parts[5],
+      stageIndex: undefined as number | undefined,
+      optionIndex: undefined as number | undefined,
+      sessionId: undefined as string | undefined,
+      crimeKey: undefined as string | undefined,
+    };
+  }
   if (action === "mg") {
     return {
       action,
@@ -60,6 +75,8 @@ export function parseCrimeCustomId(customId: string) {
       optionIndex: Number(parts[5]),
       sessionId: undefined as string | undefined,
       crimeKey: undefined as string | undefined,
+      turn: undefined as number | undefined,
+      move: undefined as string | undefined,
     };
   }
   return {
@@ -70,6 +87,8 @@ export function parseCrimeCustomId(customId: string) {
     runId: undefined as string | undefined,
     stageIndex: undefined as number | undefined,
     optionIndex: undefined as number | undefined,
+    turn: undefined as number | undefined,
+    move: undefined as string | undefined,
   };
 }
 
@@ -273,4 +292,19 @@ export function buildCrimeResultPayload(
   }
 
   return { components: [container], flags: CRIME_V2_FLAGS };
+}
+
+/** The money lines under a crime result: message, wallet, bank (on a fine) and heat (on a payout). */
+export function formatCrimeResultBody(result: CrimeExecuteResult, extraNote = ""): string {
+  let body = result.message + extraNote;
+  body += `\n\n**Wallet:** ${fmtCurrency(result.newBalance)}`;
+  if (!result.success && result.newBankBalance !== undefined) {
+    body += `\n**Bank:** ${fmtCurrency(result.newBankBalance)}${result.newBankBalance < 0 ? " (Debt)" : ""}`;
+  }
+  if (result.success && result.heat !== undefined && result.heat >= TAX_CONFIG.raidHeatThreshold * 0.7) {
+    body += `\n**Heat:** ${result.heat} — your activity is drawing attention...`;
+  } else if (result.success && result.heat !== undefined) {
+    body += `\n**Heat:** ${result.heat}`;
+  }
+  return body;
 }

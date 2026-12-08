@@ -8,6 +8,9 @@ import { fmtCurrency } from "../../utils/format";
 import { getGuildPrefix } from "../../utils/guildContext";
 import { errorContainer, v2Reply } from "../../utils/componentsV2";
 import { Mascot } from "../../config/branding";
+import { getCrimeRun } from "../../services/crimeRunService";
+import { getCrimeByKey } from "../../data/crimeCatalog";
+import { showHeist } from "../../heist/heistFlow";
 
 export async function handleCrime(message: Message) {
   if (!message.guild) return;
@@ -25,6 +28,21 @@ export async function handleCrime(message: Message) {
         await getGuildPrefix(message.guild.id),
       ),
     );
+  }
+
+  // A heist paused by a bot restart is resumed here, never fined.
+  const live = await getCrimeRun(message.author.id);
+  const liveCrime = live?.heist && getCrimeByKey(live.crimeKey);
+  if (live?.heist && liveCrime) {
+    let sent: Message | undefined;
+    await showHeist(live, {
+      ownerId: message.author.id,
+      username: message.author.username,
+      guildId: message.guild.id,
+      crimeName: liveCrime.name,
+      edit: async (payload) => (sent ? sent.edit(payload as never) : (sent = await message.reply(payload as never))),
+    });
+    return;
   }
 
   const jail = await checkJailStatus(message.author.id);
