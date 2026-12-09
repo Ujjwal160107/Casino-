@@ -3,7 +3,7 @@ import type { Dir } from "./types";
 // Art for Fortuna's Heist. Every name is a file stem in src/assets/ (flat, like the cf_ art)
 // (found by findAsset); a missing file renders as a placeholder.
 
-export const HEIST_APPLICATION_EMOJI_PREFIX = "heist_";
+export { HEIST_APPLICATION_EMOJI_PREFIX } from "../utils/applicationEmojiNames";
 
 /** D-pad icons, synced as `heist_<key>` application emojis. */
 export const HEIST_EMOJI_ASSETS: Readonly<Record<string, string>> = {

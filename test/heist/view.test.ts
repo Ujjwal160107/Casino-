@@ -70,9 +70,9 @@ describe("heist view", () => {
     expect(payload.files).toHaveLength(1);
   });
 
-  it("the heist emoji family has valid names and a disjoint prefix", () => {
-    const family = { id: "heist" as any, prefix: HEIST_APPLICATION_EMOJI_PREFIX, assets: HEIST_EMOJI_ASSETS, validKeys: new Set(Object.keys(HEIST_EMOJI_ASSETS)) };
-    expect(() => assertFamilyRegistry([...APPLICATION_EMOJI_FAMILIES, family])).not.toThrow();
+  it("the heist emoji family is registered with valid names and a disjoint prefix", () => {
+    expect(APPLICATION_EMOJI_FAMILIES.find((f) => f.id === "heist")?.assets).toBe(HEIST_EMOJI_ASSETS);
+    expect(() => assertFamilyRegistry(APPLICATION_EMOJI_FAMILIES)).not.toThrow();
     for (const k of Object.keys(HEIST_EMOJI_ASSETS)) expect(applicationEmojiName(HEIST_APPLICATION_EMOJI_PREFIX, k)).toMatch(/^heist_[a-z]+$/);
   });
 });

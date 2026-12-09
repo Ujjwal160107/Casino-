@@ -7,9 +7,10 @@ import { findAsset } from "./assetPaths";
 
 export const SHOP_APPLICATION_EMOJI_PREFIX = "shop_";
 export const CF_APPLICATION_EMOJI_PREFIX = "cf_";
+export const HEIST_APPLICATION_EMOJI_PREFIX = "heist_";
 
 /** Prefixes owned by the emoji sync script; a guild emoji may never fill one of these names. */
-export const RUNTIME_MANAGED_PREFIXES: readonly string[] = [SHOP_APPLICATION_EMOJI_PREFIX, CF_APPLICATION_EMOJI_PREFIX];
+export const RUNTIME_MANAGED_PREFIXES: readonly string[] = [SHOP_APPLICATION_EMOJI_PREFIX, CF_APPLICATION_EMOJI_PREFIX, HEIST_APPLICATION_EMOJI_PREFIX];
 
 /**
  * Stable Discord application-emoji name for a managed key.
