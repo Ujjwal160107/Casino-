@@ -11,6 +11,8 @@ import {
 import { getCrimePrepItem } from "../data/crimePrepWhitelist";
 import { getStageCountForTier } from "../data/crimeMinigameCatalog";
 import { claimAbandonedCrimeRun } from "./crimeRunService";
+import { HEIST_CRIMES } from "../heist/rooms";
+import { isHeistCrimeFor } from "../heist/heistRunService";
 import { checkCrownOfGreed, checkDevilContract, recordPotentialSoulLedgerLoss } from "./shopBuffs";
 import { addCrimeHeat } from "./taxService";
 import { addBalance } from "./walletService";
@@ -106,14 +108,29 @@ export function getMissingRequiredItemNames(crime: CrimeDefinition, owned: Set<s
   return getMissingRequiredItemsForCrime(crime, owned).map((k) => getCrimePrepItem(k)?.name ?? k);
 }
 
-export function rollCrimeBoard(owned: Set<string>): string[] {
+/** Chance a board carries one heist-minigame crime, for players who have the heist. */
+const HEIST_BOARD_CHANCE = 0.4;
+
+/**
+ * Rolls the 5-crime board. `heistKeys` are the heist-minigame crimes enabled for
+ * this player: with any, 40% of boards carry one, preferring one they have the gear for.
+ */
+export function rollCrimeBoard(owned: Set<string>, heistKeys: readonly string[] = []): string[] {
   const playableStandard = STANDARD_CRIMES.filter((c) => isCrimePlayableWithKeys(c, owned));
   const lockedStandard = STANDARD_CRIMES.filter((c) => !isCrimePlayableWithKeys(c, owned));
 
   const board: string[] = [];
 
+  if (heistKeys.length > 0 && Math.random() < HEIST_BOARD_CHANCE) {
+    const heists = heistKeys.map((k) => getCrimeByKey(k)!).filter(Boolean);
+    const playable = heists.filter((c) => isCrimePlayableWithKeys(c, owned));
+    const pool = playable.length ? playable : heists;
+    board.push(pool[Math.floor(Math.random() * pool.length)].key);
+  }
+
   if (Math.random() < 0.05 && LEGENDARY_CRIMES.length > 0) {
-    board.push(weightedPick(LEGENDARY_CRIMES).key);
+    const legendary = weightedPick(LEGENDARY_CRIMES).key;
+    if (!board.includes(legendary)) board.push(legendary);
   }
 
   const slotsLeft = () => 5 - board.length;
@@ -148,7 +165,7 @@ export async function createCrimeSession(userId: string): Promise<CrimeSession> 
   const session: CrimeSession = {
     sessionId: randomBytes(8).toString("hex"),
     ownerId: userId,
-    crimeKeys: rollCrimeBoard(owned),
+    crimeKeys: rollCrimeBoard(owned, [...HEIST_CRIMES].filter((k) => isHeistCrimeFor(userId, k))),
     createdAt: Date.now(),
   };
   await redisService.set(SESSION_KEY(userId), session, SESSION_TTL);
