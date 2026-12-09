@@ -41,7 +41,7 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
   if (state.gem) sprites.push({ asset: GEM, ...state.gem });
   for (const g of state.guards) {
     sprites.push({ asset: guardSprite(g.facing), ...g.pos });
-    if (g.next !== g.facing) sprites.push({ asset: GUARD_ALERT, ...g.pos });
+    if (g.next !== g.facing) sprites.push({ asset: GUARD_ALERT, ...g.pos, badge: true });
     if (state.blindTurns > 0) sprites.push({ asset: SMOKE, ...g.pos, alpha: 0.85 });
   }
   sprites.push({ asset: fortunaSprite(state.facing, state.hasGem), ...state.fortuna });

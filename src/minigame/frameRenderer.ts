@@ -4,7 +4,8 @@ import { findAsset } from "../utils/assetPaths";
 // Generic minigame frame: a background, cell tints, cell sprites and a HUD
 // strip, drawn to one PNG. Knows nothing about any particular game.
 
-export interface FrameSprite { asset: string; x: number; y: number; alpha?: number }
+/** A badge draws at BADGE_SIZE of the cell in its top-right corner, over whatever fills the cell. */
+export interface FrameSprite { asset: string; x: number; y: number; alpha?: number; badge?: boolean }
 export interface FrameTint { x: number; y: number; color: string }
 export interface FrameSpec {
   background: string;
@@ -17,6 +18,7 @@ export interface FrameSpec {
 }
 
 const HUD_PX = 28;
+const BADGE_SIZE = 0.5;
 // Images are cached by asset name for the life of the process; a missing file
 // is cached as null so it is not looked up on every frame.
 const cache = new Map<string, Promise<Image | null>>();
@@ -59,10 +61,11 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
 
   for (const s of spec.sprites) {
     const img = await image(s.asset);
-    const x = s.x * spec.cellPx, y = s.y * spec.cellPx;
+    const size = s.badge ? Math.round(spec.cellPx * BADGE_SIZE) : spec.cellPx;
+    const x = s.x * spec.cellPx + spec.cellPx - size, y = s.y * spec.cellPx;
     ctx.globalAlpha = s.alpha ?? 1;
-    if (img) ctx.drawImage(img, x, y, spec.cellPx, spec.cellPx);
-    else placeholder(ctx, s.asset.replace(/^heist_/, ""), x, y, spec.cellPx, spec.cellPx);
+    if (img) ctx.drawImage(img, x, y, size, size);
+    else placeholder(ctx, s.asset.replace(/^heist_/, ""), x, y, size, size);
     ctx.globalAlpha = 1;
   }
 
