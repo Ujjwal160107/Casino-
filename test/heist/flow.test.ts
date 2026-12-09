@@ -19,7 +19,7 @@ import { getCrimeRun } from "../../src/services/crimeRunService";
 import { redisService } from "../../src/services/redisService";
 import { TESTER_IDS } from "../../src/utils/developerAccess";
 import { startHeistRun } from "../../src/heist/heistRunService";
-import { disarmIdleClock } from "../../src/heist/heistIdleClock";
+import { disarmBeat } from "../../src/minigame/engine/beatClock";
 import { seedUser, resetUser, flushTestKeys } from "../helpers";
 import { fakeButton as baseButton, said } from "../crimeFamily/fakeInteraction";
 import { fakeMessage } from "../router/fakeMessage";
@@ -84,7 +84,7 @@ describe("heist in the crime flow", () => {
     const run = await getCrimeRun(tester);
     expect(run?.heist?.outcome).toBe("playing");
     expect(said(i)).toContain(`crime:hz:${tester}:${run!.runId}:0:up`);
-    disarmIdleClock(run!.runId);
+    disarmBeat(run!.runId);
   });
 
   it("confirm for a non-tester while no heist crime is live starts the text stages", async () => {
@@ -192,7 +192,7 @@ describe("heist in the crime flow", () => {
     await handleCrime(message);
     expect(resolved.failure).not.toHaveBeenCalled();
     expect(JSON.stringify(reply.mock.calls[0][0])).toContain(`crime:hz:${tester}:${run.runId}:0:up`);
-    disarmIdleClock(run.runId);
+    disarmBeat(run.runId);
   });
 
   it("the idle clock steps the guards and edits the message once", async () => {
@@ -205,7 +205,7 @@ describe("heist in the crime flow", () => {
     await vi.advanceTimersByTimeAsync(5_000);
     await vi.waitFor(async () => expect((await getCrimeRun(tester))?.heist?.turn ?? -1).not.toBe(before.heist!.turn));
     expect(i.editReply.mock.calls.length).toBe(edits + 1);
-    disarmIdleClock(before.runId);
+    disarmBeat(before.runId);
   });
 
   it("opening crime while the run's clock is live points to the map instead of re-arming it", async () => {
@@ -218,7 +218,7 @@ describe("heist in the crime flow", () => {
     const text = JSON.stringify(reply.mock.calls[0][0]);
     expect(text).not.toContain("crime:hz:");
     expect(text).toContain("already");
-    disarmIdleClock(run.runId);
+    disarmBeat(run.runId);
   });
 
   it("a failed first draw keeps the run playable and tells the player to resume", async () => {
@@ -234,6 +234,6 @@ describe("heist in the crime flow", () => {
     // The idle clock still runs, so the next step redraws the map.
     await vi.advanceTimersByTimeAsync(5_000);
     await vi.waitFor(() => expect(said(i)).toContain("crime:hz:"));
-    disarmIdleClock(run.runId);
+    disarmBeat(run.runId);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { armIdleClock, disarmIdleClock, isIdleClockArmed } from "../../src/heist/heistIdleClock";
+import { armBeat, disarmBeat, isBeatArmed } from "../../src/minigame/engine/beatClock";
 
 afterEach(() => vi.useRealTimers());
 
@@ -8,8 +8,8 @@ describe("heist idle clock", () => {
     vi.useFakeTimers();
     const newer = vi.fn(async () => {});
     const older = vi.fn(async () => {});
-    armIdleClock("r-stale", 2, newer);
-    armIdleClock("r-stale", 1, older);
+    armBeat("r-stale", 2, 5000, newer);
+    armBeat("r-stale", 1, 5000, older);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(newer).toHaveBeenCalledTimes(1);
     expect(older).not.toHaveBeenCalled();
@@ -17,10 +17,10 @@ describe("heist idle clock", () => {
 
   it("reports whether a run's timer is armed", () => {
     vi.useFakeTimers();
-    expect(isIdleClockArmed("r-armed")).toBe(false);
-    armIdleClock("r-armed", 0, async () => {});
-    expect(isIdleClockArmed("r-armed")).toBe(true);
-    disarmIdleClock("r-armed");
-    expect(isIdleClockArmed("r-armed")).toBe(false);
+    expect(isBeatArmed("r-armed")).toBe(false);
+    armBeat("r-armed", 0, 5000, async () => {});
+    expect(isBeatArmed("r-armed")).toBe(true);
+    disarmBeat("r-armed");
+    expect(isBeatArmed("r-armed")).toBe(false);
   });
 });

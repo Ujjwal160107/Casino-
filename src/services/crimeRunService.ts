@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { redisService } from "./redisService";
+import { casSwap } from "../utils/redisCas";
 import {
   CrimeMinigameStage,
   getStagesForCrime,
@@ -76,20 +77,10 @@ export async function persistRun(run: CrimeRun): Promise<void> {
   await redisService.set(RUN_KEY(run.ownerId), run, RUN_TTL);
 }
 
-// Compare-and-swap on the raw stored run: replace (or delete, when ARGV[2] is
-// empty) only if the key still holds exactly the value this caller read. Two
-// clicks racing on the same stage both read the same run; only one may move it
-// on, so a run can never resolve twice (double payout, or success + fine).
-const RUN_CAS_SCRIPT = `
-if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
-if ARGV[2] == '' then redis.call('DEL', KEYS[1]) else redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3]) end
-return 1`;
-
-export async function swapRun(ownerId: string, expectedRaw: string, next: CrimeRun | null): Promise<boolean> {
-  const won = await redisService
-    .getInstance()
-    .eval(RUN_CAS_SCRIPT, 1, RUN_KEY(ownerId), expectedRaw, next ? JSON.stringify(next) : "", RUN_TTL);
-  return won === 1;
+// Two clicks racing on the same stage both read the same run; only one may
+// move it on, so a run can never resolve twice (double payout, or success + fine).
+export function swapRun(ownerId: string, expectedRaw: string, next: CrimeRun | null): Promise<boolean> {
+  return casSwap(RUN_KEY(ownerId), expectedRaw, next, RUN_TTL);
 }
 
 /**

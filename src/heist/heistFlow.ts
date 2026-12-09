@@ -2,11 +2,11 @@ import { CrimeExecuteResult, resolveCrimeFailure, resolveCrimeSuccess } from "..
 import type { CrimeRun } from "../services/crimeRunService";
 import { formatCrimeResultBody } from "../commands/economy/crimeUi";
 import { getRoom } from "./rooms";
-import { payoutMultiplier, SPEED_BONUS } from "./rules";
+import { IDLE_STEP_MS, payoutMultiplier, SPEED_BONUS } from "./rules";
 import { HeistAction, HeistStepResult, idleTickHeist, pressHeist } from "./heistRunService";
 import { buildHeistEndPayload, buildHeistPayload } from "./heistView";
 import type { HeistState } from "./types";
-import { armIdleClock, disarmIdleClock } from "./heistIdleClock";
+import { armBeat, disarmBeat } from "../minigame/engine/beatClock";
 
 /** Where a heist's screens go: the latest interaction, or the message `!crime` re-sent. */
 export interface HeistContext {
@@ -26,7 +26,7 @@ const replaceFrame = (payload: object) => ({ ...payload, attachments: [] });
 // stepping (the next tick redraws), and an older turn can never displace it.
 export async function showHeist(run: CrimeRun, ctx: HeistContext): Promise<void> {
   const turn = run.heist!.turn;
-  armIdleClock(run.runId, turn, async () => {
+  armBeat(run.runId, turn, IDLE_STEP_MS, async () => {
     await onStep(await idleTickHeist(ctx.ownerId, run.runId, turn), ctx);
   });
   await ctx.edit(replaceFrame(await buildHeistPayload(run, ctx.crimeName)));
@@ -53,7 +53,7 @@ const PRACTICE_RESULT: Record<Exclude<HeistState["outcome"], "playing">, string>
 };
 
 async function finishHeist(run: CrimeRun, ctx: HeistContext): Promise<void> {
-  disarmIdleClock(run.runId);
+  disarmBeat(run.runId);
   const state = run.heist!;
   const outcome = state.outcome as Exclude<typeof state.outcome, "playing">;
 

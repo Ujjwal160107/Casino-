@@ -11,7 +11,7 @@ import { Mascot } from "../../config/branding";
 import { getCrimeRun } from "../../services/crimeRunService";
 import { getCrimeByKey } from "../../data/crimeCatalog";
 import { showHeist } from "../../heist/heistFlow";
-import { isIdleClockArmed } from "../../heist/heistIdleClock";
+import { isBeatArmed } from "../../minigame/engine/beatClock";
 
 export async function handleCrime(message: Message) {
   if (!message.guild) return;
@@ -34,7 +34,7 @@ export async function handleCrime(message: Message) {
   // A heist paused by a bot restart is resumed here, never fined.
   const live = await getCrimeRun(message.author.id);
   const liveCrime = live?.heist && getCrimeByKey(live.crimeKey);
-  if (live?.heist && liveCrime && isIdleClockArmed(live.runId)) {
+  if (live?.heist && liveCrime && isBeatArmed(live.runId)) {
     return message.reply(v2Reply(errorContainer("Heist in progress", "Your heist is already running. Use the map you opened it on.")));
   }
   if (live?.heist && liveCrime) {

@@ -13,7 +13,7 @@ import { settleAbandonedCrimeRun } from "../../src/services/crimeService";
 import { getCrimeRun } from "../../src/services/crimeRunService";
 import { redisService } from "../../src/services/redisService";
 import { BOT_DEVELOPER_IDS, isDeveloperOnlyCommand } from "../../src/utils/developerAccess";
-import { disarmIdleClock } from "../../src/heist/heistIdleClock";
+import { disarmBeat as disarmIdleClock } from "../../src/minigame/engine/beatClock";
 import { flushTestKeys } from "../helpers";
 import { fakeButton as baseButton, said } from "../crimeFamily/fakeInteraction";
 import { fakeMessage, replyText } from "../router/fakeMessage";

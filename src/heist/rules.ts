@@ -1,12 +1,13 @@
 import type { Dir, Guard, HeistState, Pos, Room } from "./types";
+import { activeMsAt } from "../minigame/engine/activeClock";
+
+export { activeMsAt, MAX_GAP_MS } from "../minigame/engine/activeClock";
 
 // Pure heist rules: state in, state out. No I/O, no clock, no Math.random —
 // callers pass `now` and `rng` so every turn is reproducible in tests.
 
 export const IDLE_STEP_MS = 5_000;
 export const ALARM_MS = 180_000;
-/** A gap between events longer than this means the bot was down; it is not counted. */
-export const MAX_GAP_MS = 10_000;
 export const SMOKE_TURNS = 2;
 export const SPEED_BONUS = 1.25;
 /** Chance per step that a guard plans a turn it wasn't forced into. */
@@ -119,11 +120,6 @@ function guardTurn(s: HeistState, room: Room, rng: Rng): HeistState {
   return { ...n, turn: n.turn + 1, blindTurns: Math.max(0, n.blindTurns - 1) };
 }
 
-/** Active time at `now`. A gap over MAX_GAP_MS means the bot was down, so it adds nothing. */
-export function activeMsAt(s: Pick<HeistState, "activeMs" | "lastEventAt">, now: number): number {
-  const gap = Math.max(0, now - s.lastEventAt);
-  return s.activeMs + (gap > MAX_GAP_MS ? 0 : gap);
-}
 
 function tickClock(s: HeistState, now: number): HeistState {
   const activeMs = activeMsAt(s, now);
