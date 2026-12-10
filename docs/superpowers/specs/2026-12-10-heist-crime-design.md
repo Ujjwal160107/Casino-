@@ -99,10 +99,11 @@ today).
 | 6 | Museum Exhibit | Medium | 11×8 | 2 | 2 | – | 750k–1.25M |
 | 7 | Casino Back Room | Medium | 12×8 | 3 | 2 | – | 900k–1.5M |
 | 8 | Bank Vault | Hard | 13×9 | 3 | 2 | 1 | 2M–3.2M |
-| 9 | Private Train | Hard | 15×6 | 3 | 1 | 3 | 2.5M–4M |
-| 10 | Rival Tycoon's Penthouse | Hard | 13×9 | 4 | 2 | 3 | 3M–5M |
+| 9 | Private Train | Hard | 15×6 | 2 | 1 | 3 | 2.5M–4M |
+| 10 | Rival Tycoon's Penthouse | Hard | 13×9 | 3 | 2 | 3 | 3M–5M |
 
-Easy guards see 2 cells; Medium and Hard guards see 3 (owner, 2026-12-10 playtest:
+Guard counts for levels 9 and 10 were lowered (3→2, 4→3) by the balance
+simulation (2026-12-11). Easy guards see 2 cells; Medium and Hard guards see 3 (owner, 2026-12-10 playtest:
 easy maps small and forgiving). Each level has **2 room layouts**. Levels 4, 5 and 8 reuse today's warehouse,
 estate and vault rooms (with cameras and lasers added to 5 and 8), so 14 new
 layouts are drawn.

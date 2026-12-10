@@ -1,4 +1,4 @@
-import { applyIdleStep, applyMove, createHeist, previewGuards, visibleCells, type Rng } from "../../../src/heist/rules";
+import { applyIdleStep, applyMove, cameraCells, createHeist, litBeamCells, previewGuards, visibleCells, type Rng } from "../../../src/heist/rules";
 import type { Dir, HeistState, Pos, Room } from "../../../src/heist/types";
 
 // A careful player for balance tests. It sees what a player sees (cones, each
@@ -105,7 +105,7 @@ export function humanAction(slip: number, visible: (g: HeistState["guards"][numb
     const options = DIRS.map((a) => ({ a, p: { x: s.fortuna.x + DELTA[a].x, y: s.fortuna.y + DELTA[a].y } }))
       .filter(({ p }) => p.x >= 0 && p.y >= 0 && p.x < room.width && p.y < room.height && room.cells[p.y][p.x] !== "wall");
     const toward = (o: typeof options) => o.sort((x, y) => dist[x.p.y][x.p.x] - dist[y.p.y][y.p.x] + (rng() - 0.5) * 0.9)[0]?.a;
-    // A careless move ignores the cones, but not a guard standing right there.
+    // A careless move ignores the cones, but not a guard or a lit beam right there.
     if (rng() < slip) return toward(options.filter(({ p }) => !s.guards.some((g) => g.pos.x === p.x && g.pos.y === p.y) && !(guardCells?.has(`${p.x},${p.y}`)))) ?? "wait";
     const safe = options.filter(({ p }) => !lit.has(`${p.x},${p.y}`) || room.cells[p.y][p.x] === "cover");
     const here = dist[s.fortuna.y][s.fortuna.x];
@@ -117,16 +117,32 @@ export function humanAction(slip: number, visible: (g: HeistState["guards"][numb
   };
 }
 
-/** What the map shows a player: each guard's cell and cone, now and after its next step. */
+/**
+ * What the map shows a player: each guard's cell and cone and each camera's
+ * cone, now and after the next step, and beams lit now or lighting next turn.
+ * Cover hides from cones, never from beams.
+ */
 export function shownDanger(s: HeistState, room: Room): Pos[] {
-  const now = s.guards.flatMap((g) => [g.pos, ...(s.blindTurns > 0 ? [] : visibleCells(g, room))]);
-  const next = previewGuards(s, room).flatMap((g) => [g.pos, ...(s.blindTurns > 1 ? [] : visibleCells(g, room))]);
-  return [...now, ...next];
+  const blindNow = s.blindTurns > 0, blindNext = s.blindTurns > 1;
+  const cones = [
+    ...(blindNow ? [] : s.guards.flatMap((g) => visibleCells(g, room))),
+    ...(blindNow ? [] : room.cameras.flatMap((c) => cameraCells(c, room, s.turn))),
+    ...(blindNext ? [] : previewGuards(s, room).flatMap((g) => visibleCells(g, room))),
+    ...(blindNext ? [] : room.cameras.flatMap((c) => cameraCells(c, room, s.turn + 1))),
+  ].filter((p) => room.cells[p.y][p.x] !== "cover");
+  return [
+    ...s.guards.map((g) => g.pos),
+    ...previewGuards(s, room).map((g) => g.pos),
+    ...cones,
+    ...litBeamCells(room, s.turn),
+    ...litBeamCells(room, s.turn + 1),
+  ];
 }
 
 /** The balance tests' player: plays off what the map shows, careless 1 move in 10. */
 export const typicalPlayer = (s: HeistState, room: Room, rng: Rng): Action => {
   const danger = new Set(shownDanger(s, room).map((p) => `${p.x},${p.y}`));
-  const guardCells = new Set(s.guards.map((g) => `${g.pos.x},${g.pos.y}`));
+  // A careless move still avoids what nobody misses: a guard, or a lit red beam.
+  const guardCells = new Set([...s.guards.map((g) => g.pos), ...litBeamCells(room, s.turn)].map((p) => `${p.x},${p.y}`));
   return humanAction(0.1, () => [])({ ...s, guards: [] }, room, rng, danger, guardCells);
 };

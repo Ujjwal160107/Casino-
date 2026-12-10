@@ -28,8 +28,8 @@ describe("heist levels", () => {
       [6, "Museum Exhibit", "medium", "11x8", 2, 750_000, 1_250_000],
       [7, "Casino Back Room", "medium", "12x8", 3, 900_000, 1_500_000],
       [8, "Bank Vault", "hard", "13x9", 3, 2_000_000, 3_200_000],
-      [9, "Private Train", "hard", "15x6", 3, 2_500_000, 4_000_000],
-      [10, "Rival Tycoon's Penthouse", "hard", "13x9", 4, 3_000_000, 5_000_000],
+      [9, "Private Train", "hard", "15x6", 2, 2_500_000, 4_000_000],
+      [10, "Rival Tycoon's Penthouse", "hard", "13x9", 3, 3_000_000, 5_000_000],
     ]);
   });
 

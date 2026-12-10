@@ -55,8 +55,8 @@ export const HEIST_LEVELS: readonly HeistLevel[] = [
   level(6, "Museum Exhibit", "medium", "museum", [11, 8], [2, 2, 0], 750_000, 1_250_000),
   level(7, "Casino Back Room", "medium", "casino", [12, 8], [3, 2, 0], 900_000, 1_500_000),
   level(8, "Bank Vault", "hard", "vault", [13, 9], [3, 2, 1], 2_000_000, 3_200_000),
-  level(9, "Private Train", "hard", "train", [15, 6], [3, 1, 3], 2_500_000, 4_000_000),
-  level(10, "Rival Tycoon's Penthouse", "hard", "penthouse", [13, 9], [4, 2, 3], 3_000_000, 5_000_000),
+  level(9, "Private Train", "hard", "train", [15, 6], [2, 1, 3], 2_500_000, 4_000_000),
+  level(10, "Rival Tycoon's Penthouse", "hard", "penthouse", [13, 9], [3, 2, 3], 3_000_000, 5_000_000),
 ];
 
 export function getLevel(id: number): HeistLevel | undefined {

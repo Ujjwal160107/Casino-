@@ -162,7 +162,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S....c....#",
     "S.c.#...c.#",
     "#####K#####",
-  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 1 }] }),
+  ], { cameras: [{ facings: ["down", "left", "right", "left"] }, { facings: ["up", "left", "right", "left"], phase: 1 }] }),
   parseRoom("museum_b", 6, 18, [
     "###K#######",
     "S.........#",
@@ -172,18 +172,18 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.#...#...#",
     "S...c.#.c.E",
     "#######K###",
-  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "right", "left"], phase: 2 }] }),
+  ], { cameras: [{ facings: ["down", "left", "right", "left"] }, { facings: ["up", "right", "left", "right"], phase: 2 }] }),
   // Level 7: Casino Back Room (medium, 12x8, 2 cameras)
   parseRoom("casino_a", 7, 19, [
     "#######K####",
     "S....#.....#",
-    "S.c..#.c.#.#",
+    "S.c....c...#",
     "S..........E",
-    "S.#.c#.#.c.#",
+    "S.#.c..#.c.#",
     "S..........#",
-    "S.c.#...c..#",
+    "S.c.#...c..E",
     "########K###",
-  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 1 }] }),
+  ], { cameras: [{ facings: ["down", "left", "right", "left"] }, { facings: ["up", "left", "right", "left"], phase: 1 }] }),
   parseRoom("casino_b", 7, 19, [
     "##K#########",
     "S.....#....#",
@@ -193,7 +193,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.....#....#",
     "S.c.#...c..E",
     "#########K##",
-  ], { cameras: [{ facings: ["down", "right", "right"] }, { facings: ["up", "left", "left"], phase: 2 }] }),
+  ], { cameras: [{ facings: ["down", "right", "right", "right"] }, { facings: ["up", "left", "left", "left"], phase: 2 }] }),
   // Level 8: Bank Vault (hard, 13x9, 2 cameras, 1 laser)
   parseRoom("vault_a", 8, 26, [
     "##K##########",
@@ -225,7 +225,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S...|...|.c|..E",
     "S.c.|...|..|..#",
     "######K########",
-  ], { cameras: [{ facings: ["up", "left", "right"] }], lasers: [{ on: 2, off: 2 }, { on: 2, off: 3, phase: 1 }, { on: 2, off: 2, phase: 2 }] }),
+  ], { cameras: [{ facings: ["up", "left", "right"] }], lasers: [{ on: 2, off: 3 }, { on: 2, off: 4, phase: 1 }, { on: 2, off: 3, phase: 2 }] }),
   parseRoom("train_b", 9, 19, [
     "###############",
     "S..|..c|...|..#",
@@ -233,7 +233,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.c|...|...|.c#",
     "S..|.c.|...|..E",
     "#########K#####",
-  ], { cameras: [{ facings: ["up", "left", "right"] }], lasers: [{ on: 2, off: 2, phase: 1 }, { on: 2, off: 3 }, { on: 2, off: 2, phase: 3 }] }),
+  ], { cameras: [{ facings: ["up", "left", "right"] }], lasers: [{ on: 2, off: 3, phase: 1 }, { on: 2, off: 4 }, { on: 2, off: 3, phase: 3 }] }),
   // Level 10: Rival Tycoon's Penthouse (hard, 13x9, 2 cameras, 3 lasers)
   parseRoom("penthouse_a", 10, 20, [
     "######K######",
@@ -245,7 +245,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S.......#...E",
     "S...#...|...#",
     "######K######",
-  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 1 }], lasers: [{ on: 2, off: 2 }, { on: 2, off: 3, phase: 1 }, { on: 2, off: 2, phase: 2 }] }),
+  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 1 }], lasers: [{ on: 2, off: 4 }, { on: 2, off: 5, phase: 1 }, { on: 2, off: 4, phase: 2 }] }),
   parseRoom("penthouse_b", 10, 21, [
     "###K#########",
     "S...#...#...#",
@@ -256,7 +256,7 @@ export const HEIST_ROOMS: readonly Room[] = [
     "S...#.c.|...E",
     "S...#...#...#",
     "#########K###",
-  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 2 }], lasers: [{ on: 2, off: 3, phase: 1 }, { on: 2, off: 2 }, { on: 2, off: 2, phase: 2 }] }),
+  ], { cameras: [{ facings: ["down", "left", "right"] }, { facings: ["up", "left", "right"], phase: 2 }], lasers: [{ on: 2, off: 5, phase: 1 }, { on: 2, off: 4 }, { on: 2, off: 4, phase: 2 }] }),
 ];
 
 export function roomsForLevel(levelId: number): Room[] {
