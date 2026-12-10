@@ -31,10 +31,12 @@ today's crime, and so is the risk.
 | Build order | Engine first (option B): no rework, ship when it is right |
 | Art | ChatGPT, through the pixel-art pipeline, no logo, no background on sprites |
 
-Carried over from the shipped heist, unchanged: instant capture, randomly
-wandering guards with a "?" one turn before they turn, faint vision cones,
-cover cells, one smoke bomb (blinds for 2 turns), the 3-minute active-time
-limit, the +25% speed bonus under par, the 5 s idle step.
+Carried over from the shipped heist, as fixed after the 2026-12-10 playtest:
+the second chance (first sighting warns, one move to hide; walking into a
+guard is always a catch), randomly wandering guards with an arrow for their
+next step (a "?" when turning) and a faint next-cone tint, grid lines, cover
+cells, one smoke bomb (blinds for 2 turns), the 3-minute active-time limit,
+the +25% speed bonus under par, the 5 s idle step, one call per move.
 
 ## Goals
 
@@ -89,10 +91,10 @@ today).
 
 | # | Location | Diff | Grid | Guards | Cameras | Laser gates | Pay |
 |---|---|---|---|---|---|---|---|
-| 1 | Corner Pawn Shop | Easy | 9×7 | 1 | – | – | 150k–250k |
-| 2 | Jewelry Boutique | Easy | 9×7 | 2 | – | – | 180k–300k |
-| 3 | Art Gallery Night | Easy | 10×7 | 2 | – | – | 220k–350k |
-| 4 | Cargo Warehouse | Easy | 9×7 | 2 | – | – | 250k–400k |
+| 1 | Corner Pawn Shop | Easy | 7×5 | 1 | – | – | 150k–250k |
+| 2 | Jewelry Boutique | Easy | 7×5 | 1 | – | – | 180k–300k |
+| 3 | Art Gallery Night | Easy | 8×6 | 1 | – | – | 220k–350k |
+| 4 | Cargo Warehouse | Easy | 7×5 | 1 | – | – | 250k–400k |
 | 5 | Mansion Party | Medium | 11×8 | 2 | 1 | – | 600k–1M |
 | 6 | Museum Exhibit | Medium | 11×8 | 2 | 2 | – | 750k–1.25M |
 | 7 | Casino Back Room | Medium | 12×8 | 3 | 2 | – | 900k–1.5M |
@@ -100,7 +102,8 @@ today).
 | 9 | Private Train | Hard | 15×6 | 3 | 1 | 3 | 2.5M–4M |
 | 10 | Rival Tycoon's Penthouse | Hard | 13×9 | 4 | 2 | 3 | 3M–5M |
 
-Each level has **2 room layouts**. Levels 4, 5 and 8 reuse today's warehouse,
+Easy guards see 2 cells; Medium and Hard guards see 3 (owner, 2026-12-10 playtest:
+easy maps small and forgiving). Each level has **2 room layouts**. Levels 4, 5 and 8 reuse today's warehouse,
 estate and vault rooms (with cameras and lasers added to 5 and 8), so 14 new
 layouts are drawn.
 
@@ -252,10 +255,11 @@ Chrome extension must be connected for ChatGPT.
   guards pass), turn order, catch at both check points.
 - **Levels:** every room parses, matches its grid size, obeys the level
   rules above, and is solvable without guards.
-- **Balance simulation:** a careful scripted player (plans around visible
-  cones, cameras and gate timers) escapes with the gem at least 70% / 50% /
-  30% of runs on Easy / Medium / Hard. A random-walk player escapes under
-  10%. 2,000 runs per level.
+- **Balance simulation:** the typical-player bot from `test/heist/balance.test.ts`
+  (plays off what the map shows, including cameras and laser timers, careless
+  1 move in 10) escapes with the gem about 80% / 60% / 40% of runs on Easy /
+  Medium / Hard (bands 72–92 / 52–72 / 32–55). Random play wins under 10%.
+  2,000 runs per level. Never tune against a perfect bot: it wins 85–99%.
 - **Settlement:** pay and fine ranges per level, speed bonus, Crown, Devil,
   Fox Tail, heat on win and caught, jail rolls, empty escape.
 - **Gear:** wear at start, break consumes a unit, last unit deletes the row,

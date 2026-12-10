@@ -16,6 +16,7 @@
 
 - Levels: 4 Easy, 3 Medium, 3 Hard; ids 1–10; 2 rooms each.
 - Gear: easy `thief_gloves`, medium `eclipse_mask`, hard `camouflage_kit`; 10 durability per heist; durability lives in `inventory.meta.durability` (0–100, missing = 100).
+- Cone: easy 2 cells, medium and hard 3 (DifficultyDef.cone; rooms read it as Room.cone).
 - Jail: easy 0.10 / 1200 s, medium 0.20 / 2700 s, hard 0.35 / 3600 s. Heat multiplier: 1.3 / 1.6 / 2.0 × `TAX_CONFIG.crimeHeatGain`.
 - Fines are half the level's pay range. Speed bonus 1.25 under par. Fox Tail Talisman owned → 0.2 chance to halve the fine.
 - One shared cooldown: `GRINDING_COMMANDS.crime` (3600 s); `isTester` bypasses, as today.
@@ -45,7 +46,7 @@
 
 ```ts
 export type Difficulty = "easy" | "medium" | "hard";
-export interface DifficultyDef { label: string; gearKey: string; wear: number; jail: { chance: number; seconds: number }; heatMultiplier: number }
+export interface DifficultyDef { label: string; gearKey: string; wear: number; cone: number; jail: { chance: number; seconds: number }; heatMultiplier: number }
 export const DIFFICULTIES: Record<Difficulty, DifficultyDef>;
 export interface HeistLevel { id: number; name: string; difficulty: Difficulty; guards: number; pay: { min: number; max: number }; width: number; height: number }
 export const HEIST_LEVELS: readonly HeistLevel[];
@@ -143,12 +144,12 @@ Each room uses its level's obstacle counts from the spec table. Par = shortest g
 ### Task 5: Balance simulation
 
 **Files:**
-- Create: `test/heist/support/planner.ts` (careful bot), `test/heist/balance.test.ts`
+- Modify: `test/heist/support/planner.ts` (`shownDanger` adds camera cones now and next turn, and beam cells lit now or next turn), `test/heist/balance.test.ts` (per level instead of per crime)
 
 **Interfaces:**
-- Produces (test-only): `carefulMove(state: HeistState, room: Room): Dir | "smoke"`. It takes the shortest path (gem first, then exit) over cells not inside any current or next-turn guard cone, camera cone or lit beam; it waits behind cover when blocked and smokes once when every route is watched for 3 turns.
+- Consumes: the existing `typicalPlayer` and `play` (careless 1 in 10, plays what the map shows).
 
-- [ ] **Step 1: Write the test:** for each level, 2,000 seeded runs. The careful bot escapes with the gem in ≥ 70% / 50% / 30% (Easy / Medium / Hard); a random-walk bot in < 10%. Report the rate per level in the failure message.
+- [ ] **Step 1: Write the test:** for each level, 2,000 seeded runs. The typical player escapes with the gem within 72–92% / 52–72% / 32–55% (Easy / Medium / Hard); random play under 10%. Report the rate per level in the failure message.
 - [ ] **Step 2: Run** `MONGOMS_SYSTEM_BINARY= npx vitest run test/heist/balance.test.ts`.
 - [ ] **Step 3: Tune** rooms (cover, gate phases, camera facings) in Task 4's data until every level passes. Rules don't change.
 - [ ] **Step 4: Run** `test/heist`, expect PASS. Keep the run under 30 s; lower to 1,000 runs per level if needed.
