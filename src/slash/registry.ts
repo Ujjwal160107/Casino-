@@ -5,6 +5,7 @@ import {
     User,
 } from "discord.js";
 import { RACKETS } from "../data/crimeFamilyCatalog";
+import { HEIST_ROOMS } from "../heist/rooms";
 
 /**
  * The single source of truth for slash commands.
@@ -33,6 +34,10 @@ interface Spec {
     /** Prepended to args, for router entries that are a fixed variant of another
      *  command -- e.g. `buy` is `shop buy`, `cockstore` is `shop cock`. */
     fixedArgs?: string[];
+    /** Hidden from members without Administrator. For developer tools: the bot
+     *  lacks the Message Content intent, so a prefix command cannot reach them,
+     *  and the router's developer gate still refuses any admin who is not one. */
+    adminOnly?: boolean;
 }
 
 /** Amounts go through parseSmartAmount, which accepts "all", "max", "5k", "2m".
@@ -61,6 +66,13 @@ export const SPECS: Spec[] = [
         opts: [{
             kind: "str", name: "state", desc: "Leave blank to see the current setting",
             required: false, choices: ["on", "off"],
+        }],
+    },
+    {
+        name: "heisttest", desc: "Developer: practice heist, nothing at stake", adminOnly: true,
+        opts: [{
+            kind: "str", name: "room", desc: "Leave blank for a random room",
+            required: false, choices: HEIST_ROOMS.map((r) => r.id),
         }],
     },
     { name: "start", desc: "Create your account and claim your starter kit" },
@@ -280,6 +292,7 @@ export function buildCommand(spec: Spec): SlashCommandBuilder {
         .setName(spec.name)
         .setDescription(spec.desc)
         .setContexts(InteractionContextType.Guild);
+    if (spec.adminOnly) b.setDefaultMemberPermissions(0n);
     for (const o of spec.opts ?? []) {
         if (o.kind === "user") {
             b.addUserOption((x) => x.setName(o.name).setDescription(o.desc).setRequired(!!o.required));

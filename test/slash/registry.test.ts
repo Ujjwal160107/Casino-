@@ -15,6 +15,19 @@ function argsFor(name: string, values: Record<string, string | number | { id: st
 }
 
 describe("slash registry", () => {
+  it("/heisttest is hidden from everyone but server admins, and offers every room", () => {
+    const json = buildCommand(SPEC_BY_NAME.get("heisttest")!).toJSON();
+    expect(json.default_member_permissions).toBe("0");
+    expect(argsFor("heisttest", { room: "vault_b" })).toEqual(["vault_b"]);
+    expect(argsFor("heisttest", {})).toEqual([]);
+  });
+
+  it("leaves every other command visible to all members", () => {
+    for (const spec of SPECS.filter((s) => s.name !== "heisttest")) {
+      expect(buildCommand(spec).toJSON().default_member_permissions, `/${spec.name}`).toBeUndefined();
+    }
+  });
+
   it("registers every command as guild-only", () => {
     for (const spec of SPECS) {
       expect(buildCommand(spec).toJSON().contexts, `/${spec.name}`).toEqual([InteractionContextType.Guild]);
