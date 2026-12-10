@@ -13,8 +13,8 @@ const counter: GameModule<Counter> = {
   create: () => ({ state: { n: 0 }, variant: "v" }),
   press: (s, a) => (a === "inc" ? { n: s.n + 1 } : s),
   beat: (s) => s,
-  view: () => ({ title: "t", frame: { background: "x", cols: 1, rows: 1, cellPx: 8, tints: [], sprites: [], hud: "" }, rows: [] }),
-  result: (s) => (s.n >= 3 ? { outcome: "win", summary: "done" } : null),
+  view: () => ({ hint: "t", frame: { background: "x", cols: 1, rows: 1, cellPx: 8, tints: [], sprites: [], hud: "" }, rows: [] }),
+  result: (s) => (s.n >= 3 ? { outcome: "win", headline: "Done", summary: "done" } : null),
   expired: () => false,
 };
 

@@ -6,6 +6,8 @@ export type Outcome = "win" | "partial" | "fail";
 
 export interface GameResult {
   outcome: Outcome;
+  /** Short end-card heading, e.g. "Escaped". */
+  headline: string;
   /** Extra payout factor, e.g. the heist's speed bonus. */
   multiplier?: number;
   summary: string;
@@ -15,8 +17,12 @@ export interface GameResult {
 
 export interface GameButton { action: string; emojiKey: string; label: string; disabled?: boolean }
 
-/** `null` in a row is a disabled spacer, so grids keep their shape. */
-export interface GameView { title: string; frame: FrameSpec; rows: (GameButton | null)[][] }
+/**
+ * What a game shows. The heading comes from the host (e.g. the crime's name);
+ * `hint` is the game's one-line instruction. `null` in a row is a disabled
+ * spacer, so grids keep their shape.
+ */
+export interface GameView { hint: string; frame: FrameSpec; rows: (GameButton | null)[][] }
 
 /** One game's rules and look. Pure: no Discord, no Redis. */
 export interface GameModule<S, P = void> {
