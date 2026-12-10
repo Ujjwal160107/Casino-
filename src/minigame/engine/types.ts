@@ -1,0 +1,59 @@
+import type { FrameSpec } from "../frameRenderer";
+
+export type Rng = () => number;
+export type HostKind = "crime" | "work";
+export type Outcome = "win" | "partial" | "fail";
+
+export interface GameResult {
+  outcome: Outcome;
+  /** Extra payout factor, e.g. the heist's speed bonus. */
+  multiplier?: number;
+  summary: string;
+  /** Asset drawn on the end card, if the game has one. */
+  endArt?: string;
+}
+
+export interface GameButton { action: string; emojiKey: string; label: string; disabled?: boolean }
+
+/** `null` in a row is a disabled spacer, so grids keep their shape. */
+export interface GameView { title: string; frame: FrameSpec; rows: (GameButton | null)[][] }
+
+/** One game's rules and look. Pure: no Discord, no Redis. */
+export interface GameModule<S, P = void> {
+  id: string;
+  /** A sector key, "general", or null for games a host starts directly (heist). */
+  pool: string | null;
+  beatMs: number;
+  create(rng: Rng, now: number, previousVariant: string | null, params: P): { state: S; variant: string };
+  /** Returning the same reference means "nothing happened". */
+  press(state: S, action: string, rng: Rng, now: number): S;
+  beat(state: S, rng: Rng, now: number): S;
+  view(state: S): GameView;
+  /** null while still playing. */
+  result(state: S): GameResult | null;
+  /** Past its active-time limit. */
+  expired(state: S, now: number): boolean;
+}
+
+export interface EngineRun<S = unknown> {
+  runId: string;
+  ownerId: string;
+  host: HostKind;
+  gameId: string;
+  turn: number;
+  state: S;
+  hostData: Record<string, unknown>;
+}
+
+export interface GameScreen { ownerId: string; edit(payload: object): Promise<unknown> }
+
+/** What a finished game means. The engine never moves money itself. */
+export interface GameHost {
+  title(run: EngineRun): string;
+  /** Returns the end card's body text. */
+  settle(run: EngineRun, result: GameResult, screen: GameScreen): Promise<string>;
+}
+
+export type StepResult<S = unknown> =
+  | { kind: "advanced" | "ended" | "noop"; run: EngineRun<S> }
+  | { kind: "invalid" };

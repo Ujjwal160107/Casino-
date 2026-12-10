@@ -35,15 +35,34 @@ describe("game registry", () => {
 
 describe("engine run store", () => {
   it("starts a run under game_run:<host>:<owner>", async () => {
-    const { run, variant } = await startEngineRun("work", OWNER, "test_counter", { a: 1 }, undefined);
+    const { run, variant } = (await startEngineRun("work", OWNER, "test_counter", { a: 1 }, undefined))!;
     expect(variant).toBe("v");
     expect(runKey("work", OWNER)).toBe(`game_run:work:${OWNER}`);
     expect((await getEngineRun("work", OWNER))?.runId).toBe(run.runId);
     expect(run.turn).toBe(0);
   });
 
+  it("refuses a second start while a run is live and leaves the first untouched", async () => {
+    const first = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
+    const [a, b] = await Promise.all([
+      startEngineRun("work", OWNER, "test_counter", {}, undefined),
+      startEngineRun("work", OWNER, "test_counter", {}, undefined),
+    ]);
+    expect(a).toBeNull();
+    expect(b).toBeNull();
+    expect((await getEngineRun("work", OWNER))?.runId).toBe(first.run.runId);
+  });
+
+  it("lets exactly one of two racing starts win", async () => {
+    const [a, b] = await Promise.all([
+      startEngineRun("work", OWNER, "test_counter", {}, undefined),
+      startEngineRun("work", OWNER, "test_counter", {}, undefined),
+    ]);
+    expect([a, b].filter(Boolean)).toHaveLength(1);
+  });
+
   it("rejects a stale turn and treats an unchanged state as noop", async () => {
-    const { run } = await startEngineRun("work", OWNER, "test_counter", {}, undefined);
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
     expect((await stepEngineRun("work", OWNER, run.runId, 5, inc)).kind).toBe("invalid");
     expect((await stepEngineRun("work", OWNER, run.runId, 0, (s) => s)).kind).toBe("noop");
     const r = await stepEngineRun("work", OWNER, run.runId, 0, inc);
@@ -52,14 +71,14 @@ describe("engine run store", () => {
   });
 
   it("deletes the run when it ends", async () => {
-    const { run } = await startEngineRun("work", OWNER, "test_counter", {}, undefined);
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
     for (let t = 0; t < 2; t++) await stepEngineRun("work", OWNER, run.runId, t, inc);
     expect((await stepEngineRun("work", OWNER, run.runId, 2, inc)).kind).toBe("ended");
     expect(await redisService.getInstance().get(runKey("work", OWNER))).toBeNull();
   });
 
   it("lets exactly one of two racing steps advance", async () => {
-    const { run } = await startEngineRun("work", OWNER, "test_counter", {}, undefined);
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
     const [a, b] = await Promise.all([
       stepEngineRun("work", OWNER, run.runId, 0, inc),
       stepEngineRun("work", OWNER, run.runId, 0, inc),
