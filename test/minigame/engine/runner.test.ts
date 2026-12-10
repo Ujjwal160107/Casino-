@@ -147,7 +147,7 @@ describe("game: router", () => {
     const run = await start();
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 7, "inc"), { userId: OWNER });
     await handleGameInteraction(i);
-    expect(JSON.stringify(i.followUp.mock.calls)).toContain("That move is no longer valid.");
+    expect(JSON.stringify(i.reply.mock.calls)).toContain("That move is no longer valid.");
   });
 
   it("applies the owner's press", async () => {
@@ -155,15 +155,61 @@ describe("game: router", () => {
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
     await handleGameInteraction(i);
     expect((await getEngineRun("work", OWNER))?.turn).toBe(1);
-    expect(i.editReply).toHaveBeenCalled();
+    expect(i.update).toHaveBeenCalled();
     disarmBeat(run.runId);
   });
 });
 
-describe("game: early acknowledgement", () => {
-  it("acks a game button as a deferred update in index", async () => {
+describe("game: one call per press", () => {
+  it("the bot never acks a game button early in index", async () => {
     const { resolveEarlyAckStrategy } = await import("../../../src/utils/interactionHelpers");
     const id = gameCustomId("crime", OWNER, "r", 0, "up");
-    expect(resolveEarlyAckStrategy(fakeButton(id, { userId: OWNER }), id)).toBe("deferUpdate");
+    expect(resolveEarlyAckStrategy(fakeButton(id, { userId: OWNER }), id)).toBe("skip");
+  });
+
+  it("a press is answered with the new frame in one call", async () => {
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
+    await handleGameInteraction(i);
+    expect(i.order[0]).toBe("update");
+    expect(i.deferUpdate).not.toHaveBeenCalled();
+    expect(JSON.stringify(i.update.mock.calls)).toContain(gameCustomId("work", OWNER, run.runId, 1, "inc"));
+    disarmBeat(run.runId);
+  });
+
+  it("a press that changes nothing is still acknowledged", async () => {
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "wait"), { userId: OWNER });
+    await handleGameInteraction(i);
+    expect(i.deferUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("a stale press is refused ephemerally, as the first and only response", async () => {
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 9, "inc"), { userId: OWNER });
+    await handleGameInteraction(i);
+    expect(i.order).toEqual(["reply"]);
+    expect(i.ephemeral).toBe(true);
+  });
+
+  it("a slow press is acknowledged before Discord's deadline, then edited", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
+    const { redisService } = await import("../../../src/services/redisService");
+    const client = redisService.getInstance();
+    const realGet = client.get.bind(client);
+    const spy = vi.spyOn(client, "get").mockImplementationOnce(async (k: any) => {
+      await new Promise((r) => setTimeout(r, 2_600));
+      return realGet(k);
+    });
+    const done = handleGameInteraction(i);
+    await vi.advanceTimersByTimeAsync(2_700);
+    await done;
+    spy.mockRestore();
+    expect(i.order[0]).toBe("deferUpdate");
+    expect(i.update).not.toHaveBeenCalled();
+    expect(i.editReply).toHaveBeenCalled();
+    disarmBeat(run.runId);
   });
 });

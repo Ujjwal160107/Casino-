@@ -267,8 +267,8 @@ export function resolveEarlyAckStrategy(interaction: Interaction, customId: stri
   const component = interaction as MessageComponentInteraction;
   if (component.replied || component.deferred) return "skip";
 
-  // Heist moves answer with the new frame in one call (withComponentUpdate).
-  if (customId.startsWith("crime:hz:")) return "skip";
+  // Game moves answer with the new frame in one call (withComponentUpdate).
+  if (customId.startsWith("game:")) return "skip";
 
   // These open a modal, and showModal must be the first response.
   if (customId === "invest_type_select") return "skip";

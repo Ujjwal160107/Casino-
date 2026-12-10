@@ -21,13 +21,14 @@ import {
   formatCrimeResultBody,
   parseCrimeCustomId,
 } from "../commands/economy/crimeUi";
-import { isHeistCrimeFor, startHeistRun } from "../heist/heistRunService";
-import { HeistContext, pressHeistAction, showHeist } from "../heist/heistFlow";
+import { isHeistCrimeFor } from "../heist/heistGame";
+import { getLiveHeist, startHeistCrime } from "../crime/crimeHost";
+import { showGame } from "../minigame/engine/runner";
+import { interactionScreen } from "../minigame/engine/screens";
 import { fmtCurrency } from "../utils/format";
 import { Mascot } from "../config/branding";
 import { logToChannel } from "../utils/discordLogger";
 import {
-  withComponentUpdate,
   ensureDeferredUpdate,
   safeEditReply,
   safeFollowUp,
@@ -143,36 +144,6 @@ async function handleMinigameAnswer(
   await safeEditReply(interaction, buildCrimeStagePayload(result.run, nextStage, crime.name, total));
 }
 
-function heistContext(
-  interaction: ButtonInteraction,
-  crimeName: string,
-  edit: HeistContext["edit"] = (payload) => safeEditReply(interaction, payload as never),
-): HeistContext {
-  return {
-    ownerId: interaction.user.id,
-    username: interaction.user.username,
-    guildId: interaction.guild!.id,
-    crimeName,
-    edit,
-    log: (result) => logCrimeResult(interaction, result),
-  };
-}
-
-// A move answers the click with the new frame in one call, not an ack and then
-// an edit: half the round trips, which is most of the lag a player feels.
-async function handleHeistPress(interaction: ButtonInteraction, parsed: ReturnType<typeof parseCrimeCustomId>) {
-  const { ownerId, runId, turn, move } = parsed;
-  await withComponentUpdate(interaction, async (edit) => {
-    const run = await getCrimeRun(ownerId);
-    const crime = run && getCrimeByKey(run.crimeKey);
-    const valid = !!run?.heist && !!crime && run.runId === runId && turn !== undefined && !!move
-      && await pressHeistAction(heistContext(interaction, crime.name, (p) => edit(p as never)), runId!, turn, move as never);
-    if (!valid) {
-      await safeReply(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
-    }
-  });
-}
-
 export async function handleCrimeInteraction(interaction: Interaction) {
   if (!interaction.isButton() && !interaction.isStringSelectMenu()) return;
   if (!interaction.guild) return;
@@ -191,16 +162,6 @@ export async function handleCrimeInteraction(interaction: Interaction) {
     }
     if (!await ensureDeferredUpdate(interaction)) return;
     return handleMinigameAnswer(interaction, parsed);
-  }
-
-  if (parsed.action === "hz" && interaction.isButton()) {
-    if (interaction.user.id !== parsed.ownerId) {
-      return safeReply(interaction, {
-        content: "This heist is not yours.",
-        flags: MessageFlags.Ephemeral,
-      });
-    }
-    return handleHeistPress(interaction, parsed);
   }
 
   const { action, ownerId, sessionId, crimeKey } = parsed;
@@ -276,20 +237,33 @@ export async function handleCrimeInteraction(interaction: Interaction) {
 
     if (!await ensureDeferredUpdate(interaction)) return;
 
+    // One crime at a time: a running heist blocks a new job before any cooldown is spent.
+    if (await getLiveHeist(ownerId)) {
+      await safeFollowUp(interaction, {
+        content: "Your heist is already running. Use the map you opened it on, or run `/crime` to bring it back.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
     try {
       await setCooldown(ownerId, GRINDING_COMMANDS.crime.commandName, GRINDING_COMMANDS.crime.cooldownSeconds);
       await clearCrimeSession(ownerId);
 
       const crime = getCrimeByKey(crimeKey)!;
       if (isHeistCrimeFor(ownerId, crimeKey)) {
-        const heistRun = await startHeistRun(ownerId, crimeKey, interaction.guild.id, sessionId);
+        const heistRun = await startHeistCrime(ownerId, interaction.user.username, interaction.guild.id, crimeKey);
+        if (!heistRun) {
+          await safeFollowUp(interaction, { content: "Your heist is already running.", flags: MessageFlags.Ephemeral });
+          return;
+        }
         try {
-          await showHeist(heistRun, heistContext(interaction, crime.name));
+          await showGame(heistRun, interactionScreen(interaction));
         } catch (err) {
-          // The run is saved and its clock armed: the next step redraws the map.
+          // The run is saved and its beat armed: the next step redraws the map.
           console.error("heist: first draw failed:", err);
           await safeFollowUp(interaction, {
-            content: "The heist map failed to load. It will retry in a moment, or run `crime` to resume.",
+            content: "The heist map failed to load. It will retry in a moment, or run `/crime` to resume.",
             flags: MessageFlags.Ephemeral,
           });
         }

@@ -53,19 +53,6 @@ export function crimeMinigameCustomId(
 export function parseCrimeCustomId(customId: string) {
   const parts = customId.split(":");
   const action = parts[1] ?? "";
-  if (action === "hz") {
-    return {
-      action,
-      ownerId: parts[2] ?? "",
-      runId: parts[3] ?? "",
-      turn: Number(parts[4]),
-      move: parts[5],
-      stageIndex: undefined as number | undefined,
-      optionIndex: undefined as number | undefined,
-      sessionId: undefined as string | undefined,
-      crimeKey: undefined as string | undefined,
-    };
-  }
   if (action === "mg") {
     return {
       action,
@@ -75,8 +62,6 @@ export function parseCrimeCustomId(customId: string) {
       optionIndex: Number(parts[5]),
       sessionId: undefined as string | undefined,
       crimeKey: undefined as string | undefined,
-      turn: undefined as number | undefined,
-      move: undefined as string | undefined,
     };
   }
   return {
@@ -87,8 +72,6 @@ export function parseCrimeCustomId(customId: string) {
     runId: undefined as string | undefined,
     stageIndex: undefined as number | undefined,
     optionIndex: undefined as number | undefined,
-    turn: undefined as number | undefined,
-    move: undefined as string | undefined,
   };
 }
 

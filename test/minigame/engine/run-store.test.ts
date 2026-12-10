@@ -3,7 +3,7 @@ import { flushTestKeys } from "../../helpers";
 import { redisService } from "../../../src/services/redisService";
 import type { GameModule } from "../../../src/minigame/engine/types";
 import { registerGame, getGame, gamesInPool } from "../../../src/minigame/engine/registry";
-import { runKey, getEngineRun, startEngineRun, stepEngineRun } from "../../../src/minigame/engine/runStore";
+import { runKey, getEngineRun, startEngineRun, stepEngineRun, pressEngineRun } from "../../../src/minigame/engine/runStore";
 
 type Counter = { n: number };
 const counter: GameModule<Counter> = {
@@ -84,5 +84,36 @@ describe("engine run store", () => {
       stepEngineRun("work", OWNER, run.runId, 0, inc),
     ]);
     expect([a.kind, b.kind].sort()).toEqual(["advanced", "invalid"]);
+  });
+
+  it("a press still lands after beats moved the turn on, if no other press came first", async () => {
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
+    await stepEngineRun("work", OWNER, run.runId, 0, (s) => ({ n: s.n }));      // noop: no write
+    await stepEngineRun("work", OWNER, run.runId, 0, (s) => ({ n: s.n + 0.5 })); // a beat: turn 1
+    const r = await pressEngineRun("work", OWNER, run.runId, 0, inc);           // pressed on turn 0's frame
+    expect(r.kind).toBe("advanced");
+    expect((await getEngineRun("work", OWNER))?.turn).toBe(2);
+  });
+
+  it("a double click moves once: the second press of the same frame is invalid", async () => {
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
+    expect((await pressEngineRun("work", OWNER, run.runId, 0, inc)).kind).toBe("advanced");
+    expect((await pressEngineRun("work", OWNER, run.runId, 0, inc)).kind).toBe("invalid");
+    expect(((await getEngineRun("work", OWNER))?.state as Counter).n).toBe(1);
+  });
+
+  it("a press racing a beat on the same turn still lands", async () => {
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
+    const [press] = await Promise.all([
+      pressEngineRun("work", OWNER, run.runId, 0, inc),
+      stepEngineRun("work", OWNER, run.runId, 0, (s) => ({ n: s.n + 0.5 })),
+    ]);
+    expect(press.kind).toBe("advanced");
+    expect(((await getEngineRun("work", OWNER))?.state as Counter).n).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a press from a frame newer than the run is invalid", async () => {
+    const { run } = (await startEngineRun("work", OWNER, "test_counter", {}, undefined))!;
+    expect((await pressEngineRun("work", OWNER, run.runId, 3, inc)).kind).toBe("invalid");
   });
 });

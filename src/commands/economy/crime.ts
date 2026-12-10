@@ -8,10 +8,10 @@ import { fmtCurrency } from "../../utils/format";
 import { getGuildPrefix } from "../../utils/guildContext";
 import { errorContainer, v2Reply } from "../../utils/componentsV2";
 import { Mascot } from "../../config/branding";
-import { getCrimeRun } from "../../services/crimeRunService";
-import { getCrimeByKey } from "../../data/crimeCatalog";
-import { showHeist } from "../../heist/heistFlow";
+import { getLiveHeist, settleExpiredHeist } from "../../crime/crimeHost";
 import { isBeatArmed } from "../../minigame/engine/beatClock";
+import { showGame } from "../../minigame/engine/runner";
+import { messageScreen } from "../../minigame/engine/screens";
 
 export async function handleCrime(message: Message) {
   if (!message.guild) return;
@@ -31,23 +31,16 @@ export async function handleCrime(message: Message) {
     );
   }
 
-  // A heist paused by a bot restart is resumed here, never fined.
-  const live = await getCrimeRun(message.author.id);
-  const liveCrime = live?.heist && getCrimeByKey(live.crimeKey);
-  if (live?.heist && liveCrime && isBeatArmed(live.runId)) {
+  // A heist left past its alarm is settled as a failure; one paused by a bot
+  // restart is resumed, never fined (its clock only runs while the bot is up).
+  const expired = await settleExpiredHeist(message.author.id, messageScreen(message));
+  if (expired) return message.reply(expired as never);
+
+  const live = await getLiveHeist(message.author.id);
+  if (live && isBeatArmed(live.runId)) {
     return message.reply(v2Reply(errorContainer("Heist in progress", "Your heist is already running. Use the map you opened it on.")));
   }
-  if (live?.heist && liveCrime) {
-    let sent: Message | undefined;
-    await showHeist(live, {
-      ownerId: message.author.id,
-      username: message.author.username,
-      guildId: message.guild.id,
-      crimeName: liveCrime.name,
-      edit: async (payload) => (sent ? sent.edit(payload as never) : (sent = await message.reply(payload as never))),
-    });
-    return;
-  }
+  if (live) return showGame(live, messageScreen(message));
 
   const jail = await checkJailStatus(message.author.id);
   if (jail.isJailed) {

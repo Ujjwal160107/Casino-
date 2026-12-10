@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { heistFrameSpec, buildHeistPayload, buildHeistEndPayload } from "../../src/heist/heistView";
+import { heistFrameSpec } from "../../src/heist/heistView";
+import { heistGame } from "../../src/heist/heistGame";
+import { buildEndPayload, buildGamePayload, componentCount } from "../../src/minigame/engine/view";
 import { HEIST_EMOJI_ASSETS, HEIST_APPLICATION_EMOJI_PREFIX } from "../../src/heist/heistAssets";
 import { APPLICATION_EMOJI_FAMILIES, assertFamilyRegistry } from "../../src/utils/applicationEmojiFamilies";
 import { applicationEmojiName } from "../../src/utils/applicationEmojiNames";
 import { getRoom } from "../../src/heist/rooms";
 import type { HeistState } from "../../src/heist/types";
-import type { CrimeRun } from "../../src/services/crimeRunService";
+import type { EngineRun } from "../../src/minigame/engine/types";
 
 const room = getRoom("warehouse_a")!;
 const base: HeistState = {
@@ -23,12 +25,6 @@ const base: HeistState = {
   lastEventAt: 0,
   outcome: "playing",
 };
-
-function countComponents(node: any): number {
-  if (Array.isArray(node)) return node.reduce((n, c) => n + countComponents(c), 0);
-  if (!node || typeof node !== "object" || typeof node.type !== "number") return 0;
-  return 1 + countComponents(node.components ?? []) + countComponents(node.items ?? []) + (node.accessory ? 1 : 0);
-}
 
 describe("heist view", () => {
   it("cones are tinted only while not blind", () => {
@@ -92,19 +88,19 @@ describe("heist view", () => {
     expect(heistFrameSpec({ ...base, smokeLeft: 0 }, room).hud).toContain("Smoke used");
   });
 
-  it("buildHeistPayload stays under 40 components and carries the frame", async () => {
-    const run = { runId: "r1", ownerId: "o1", crimeKey: room.crimeKey, guildId: "g", stageIndex: 0, stageStartedAt: 0, heist: base } as CrimeRun;
-    const payload = await buildHeistPayload(run, "Bait Warehouse Heist");
-    const json = payload.components.map((c: any) => c.toJSON());
-    expect(countComponents(json)).toBeLessThan(40);
+  it("the live screen stays under 40 components and carries the frame and D-pad", async () => {
+    const run: EngineRun = { runId: "r1", ownerId: "o1", host: "crime", gameId: "heist", turn: 3, state: base, hostData: {} };
+    const payload = await buildGamePayload("Bait Warehouse Heist", run, heistGame.view(base));
+    expect(componentCount(payload)).toBeLessThan(40);
     expect(payload.files).toHaveLength(1);
-    const ids = JSON.stringify(json);
-    expect(ids).toContain("crime:hz:o1:r1:3:up");
-    expect(ids).toContain("crime:hz:o1:r1:3:smoke");
+    const ids = JSON.stringify(payload.components.map((c) => c.toJSON()));
+    expect(ids).toContain("game:crime:o1:r1:3:up");
+    expect(ids).toContain("game:crime:o1:r1:3:smoke");
   });
 
-  it("buildHeistEndPayload renders an end card", async () => {
-    const payload = await buildHeistEndPayload("caught", "Bait Warehouse Heist", "Fined 120,000");
+  it("the end card draws the heist's end art", async () => {
+    const result = heistGame.result({ ...base, outcome: "caught" })!;
+    const payload = await buildEndPayload("Bait Warehouse Heist", result, "Fined 120,000");
     expect(payload.files).toHaveLength(1);
   });
 

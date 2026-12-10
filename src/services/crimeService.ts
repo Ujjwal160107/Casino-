@@ -12,7 +12,7 @@ import { getCrimePrepItem } from "../data/crimePrepWhitelist";
 import { getStageCountForTier } from "../data/crimeMinigameCatalog";
 import { claimAbandonedCrimeRun } from "./crimeRunService";
 import { HEIST_CRIMES } from "../heist/rooms";
-import { isHeistCrimeFor } from "../heist/heistRunService";
+import { isHeistCrimeFor } from "../heist/heistGame";
 import { checkCrownOfGreed, checkDevilContract, recordPotentialSoulLedgerLoss } from "./shopBuffs";
 import { addCrimeHeat } from "./taxService";
 import { addBalance } from "./walletService";
@@ -359,7 +359,7 @@ export async function settleAbandonedCrimeRun(
   guildId: string,
 ): Promise<CrimeExecuteResult | null> {
   const run = await claimAbandonedCrimeRun(userId);
-  if (!run || run.practice) return null;
+  if (!run) return null;
   return resolveCrimeFailure(userId, username, run.crimeKey, guildId);
 }
 

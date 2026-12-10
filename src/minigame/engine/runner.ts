@@ -1,6 +1,6 @@
 import { armBeat, disarmBeat } from "./beatClock";
 import { getGame } from "./registry";
-import { getEngineRun, stepEngineRun } from "./runStore";
+import { getEngineRun, pressEngineRun, stepEngineRun } from "./runStore";
 import { buildEndPayload, buildGamePayload } from "./view";
 import type { EngineRun, GameHost, GameModule, GameScreen, HostKind, StepResult } from "./types";
 
@@ -40,7 +40,7 @@ export async function pressGame(host: HostKind, screen: GameScreen, runId: strin
   const run = await getEngineRun(host, screen.ownerId);
   if (!run || run.runId !== runId) return false;
   const game = gameFor(run);
-  const result = await stepEngineRun(host, screen.ownerId, runId, turn, (s) => game.press(s, action, Math.random, Date.now()));
+  const result = await pressEngineRun(host, screen.ownerId, runId, turn, (s) => game.press(s, action, Math.random, Date.now()));
   if (result.kind === "invalid") return false;
   await onStep(result, screen);
   return true;

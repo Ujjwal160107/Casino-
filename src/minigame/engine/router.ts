@@ -1,7 +1,8 @@
 import { MessageFlags, type Interaction } from "discord.js";
-import { ensureDeferredUpdate, safeEditReply, safeFollowUp, safeReply } from "../../utils/interactionHelpers";
+import { safeReply, withComponentUpdate } from "../../utils/interactionHelpers";
 import { parseGameCustomId } from "./buttons";
 import { pressGame } from "./runner";
+import { interactionScreen } from "./screens";
 
 /** Routes a `game:` button press to the runner. */
 export async function handleGameInteraction(interaction: Interaction): Promise<void> {
@@ -13,11 +14,11 @@ export async function handleGameInteraction(interaction: Interaction): Promise<v
     await safeReply(interaction, { content: "This game is not yours.", flags: MessageFlags.Ephemeral });
     return;
   }
-  if (!await ensureDeferredUpdate(interaction)) return;
-
-  const screen = { ownerId: parsed.ownerId, edit: (payload: object) => safeEditReply(interaction, payload as never) };
-  const applied = await pressGame(parsed.host, screen, parsed.runId, parsed.turn, parsed.action);
-  if (!applied) {
-    await safeFollowUp(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
-  }
+  // The press is answered with the new frame in one call: half the round trips
+  // of an ack followed by an edit, which is most of the lag a player feels.
+  await withComponentUpdate(interaction, async (edit) => {
+    const screen = { ...interactionScreen(interaction), edit: (payload: object) => edit(payload as never) };
+    const applied = await pressGame(parsed.host, screen, parsed.runId, parsed.turn, parsed.action);
+    if (!applied) await safeReply(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
+  });
 }

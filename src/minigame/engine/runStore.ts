@@ -37,31 +37,64 @@ export async function startEngineRun<P>(
   return claimed === "OK" ? { run, variant } : null;
 }
 
-/**
- * Moves a run on by one step, if the caller's run id and turn are still current.
- * A finished run is deleted here, so exactly one caller ever sees "ended".
- */
-export async function stepEngineRun<S>(
+/** How often a press retries after losing a race to a beat. */
+const PRESS_ATTEMPTS = 3;
+
+// One CAS-guarded step. A missing run, another run id, or a turn `accepts`
+// rejects is "invalid"; an unchanged state is "noop". A finished run is deleted
+// here, so exactly one caller ever sees "ended". Losing the CAS re-reads and
+// tries again (up to `attempts`), re-checking `accepts` each time.
+async function advance<S>(
+  host: HostKind,
+  ownerId: string,
+  runId: string,
+  accepts: (run: EngineRun<S>) => boolean,
+  step: (state: S) => S,
+  attempts: number,
+  isPress: boolean,
+): Promise<StepResult<S>> {
+  const key = runKey(host, ownerId);
+  for (let i = 0; i < attempts; i++) {
+    const raw = await redisService.getInstance().get(key);
+    if (!raw) return { kind: "invalid" };
+    const run = JSON.parse(raw) as EngineRun<S>;
+    if (run.runId !== runId || !accepts(run)) return { kind: "invalid" };
+
+    const game = getGame(run.gameId);
+    if (!game) return { kind: "invalid" };
+    const nextState = step(run.state);
+    if (nextState === run.state) return { kind: "noop", run };
+
+    const turn = run.turn + 1;
+    const next: EngineRun<S> = { ...run, turn, state: nextState, ...(isPress ? { pressTurn: turn } : {}) };
+    const ended = game.result(nextState) !== null;
+    if (await casSwap(key, raw, ended ? null : next, RUN_TTL_SECONDS)) return { kind: ended ? "ended" : "advanced", run: next };
+  }
+  return { kind: "invalid" };
+}
+
+/** A beat steps the run only on the exact turn it was armed for. */
+export function stepEngineRun<S>(
   host: HostKind,
   ownerId: string,
   runId: string,
   turn: number,
   step: (state: S) => S,
 ): Promise<StepResult<S>> {
-  const key = runKey(host, ownerId);
-  const raw = await redisService.getInstance().get(key);
-  if (!raw) return { kind: "invalid" };
-  const run = JSON.parse(raw) as EngineRun<S>;
-  if (run.runId !== runId || run.turn !== turn) return { kind: "invalid" };
+  return advance(host, ownerId, runId, (run) => run.turn === turn, step, 1, false);
+}
 
-  const game = getGame(run.gameId);
-  if (!game) return { kind: "invalid" };
-  const nextState = step(run.state);
-  if (nextState === run.state) return { kind: "noop", run };
-
-  const next: EngineRun<S> = { ...run, turn: run.turn + 1, state: nextState };
-  if (game.result(nextState) !== null) {
-    return (await casSwap(key, raw, null, RUN_TTL_SECONDS)) ? { kind: "ended", run: next } : { kind: "invalid" };
-  }
-  return (await casSwap(key, raw, next, RUN_TTL_SECONDS)) ? { kind: "advanced", run: next } : { kind: "invalid" };
+/**
+ * A press is valid for the frame it was drawn on (`turn`) until another press
+ * lands. Beats move the turn on without invalidating it, so a player is never
+ * refused because the screen was mid-update; a double click still moves once.
+ */
+export function pressEngineRun<S>(
+  host: HostKind,
+  ownerId: string,
+  runId: string,
+  turn: number,
+  step: (state: S) => S,
+): Promise<StepResult<S>> {
+  return advance(host, ownerId, runId, (run) => turn >= (run.pressTurn ?? 0) && turn <= run.turn, step, PRESS_ATTEMPTS, true);
 }

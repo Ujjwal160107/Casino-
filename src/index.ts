@@ -1,4 +1,5 @@
 import "dotenv/config";
+import "./minigame/catalog";
 import fs from "fs";
 import path from "path";
 import {

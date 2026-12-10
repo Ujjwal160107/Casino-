@@ -1,11 +1,14 @@
 import type { Message } from "discord.js";
 import { DEVELOPER_ONLY_COMMAND_MESSAGE, isBotDeveloper } from "../../utils/developerAccess";
 import { errorContainer, v2Reply } from "../../utils/componentsV2";
-import { getCrimeByKey } from "../../data/crimeCatalog";
 import { getCrimeRun } from "../../services/crimeRunService";
 import { HEIST_ROOMS } from "../../heist/rooms";
-import { startPracticeHeist } from "../../heist/heistRunService";
-import { showHeist } from "../../heist/heistFlow";
+import { getLiveHeist, startPracticeHeist, type CrimeHostData } from "../../crime/crimeHost";
+import { disarmBeat } from "../../minigame/engine/beatClock";
+import { runKey } from "../../minigame/engine/runStore";
+import { showGame } from "../../minigame/engine/runner";
+import { messageScreen } from "../../minigame/engine/screens";
+import { redisService } from "../../services/redisService";
 import type { Room } from "../../heist/types";
 
 // `!heisttest [room | theme]`: a developer practice heist. Same game as the
@@ -29,19 +32,19 @@ export async function handleHeistTest(message: Message, args: string[]) {
   const room = pickRoom(args[0]?.toLowerCase());
   if (!room) return message.reply(v2Reply(errorContainer("Unknown room", USAGE)));
 
-  const live = await getCrimeRun(message.author.id);
-  if (live && !live.practice) {
+  const userId = message.author.id;
+  const heist = await getLiveHeist(userId);
+  const practiceOnly = !heist || (heist.hostData as unknown as CrimeHostData).practice;
+  if ((await getCrimeRun(userId)) || !practiceOnly) {
     return message.reply(v2Reply(errorContainer("A crime in progress", "Finish your current crime run before a practice heist.")));
   }
+  // A leftover practice run is simply replaced.
+  if (heist) {
+    disarmBeat(heist.runId);
+    await redisService.getInstance().del(runKey("crime", userId));
+  }
 
-  const run = await startPracticeHeist(message.author.id, room, message.guild.id);
-  const crimeName = `Practice: ${getCrimeByKey(room.crimeKey)?.name ?? "Heist"} (${room.id})`;
-  let sent: Message | undefined;
-  await showHeist(run, {
-    ownerId: message.author.id,
-    username: message.author.username,
-    guildId: message.guild.id,
-    crimeName,
-    edit: async (payload) => (sent ? sent.edit(payload as never) : (sent = await message.reply(payload as never))),
-  });
+  const run = await startPracticeHeist(userId, message.author.username, message.guild.id, room.crimeKey, room.id);
+  if (!run) return message.reply(v2Reply(errorContainer("A crime in progress", "Finish your current crime run before a practice heist.")));
+  await showGame(run, messageScreen(message));
 }

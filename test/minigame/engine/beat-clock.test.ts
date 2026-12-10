@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { armBeat, disarmBeat, isBeatArmed } from "../../src/minigame/engine/beatClock";
+import { armBeat, disarmBeat, isBeatArmed } from "../../../src/minigame/engine/beatClock";
 
 afterEach(() => vi.useRealTimers());
 
-describe("heist idle clock", () => {
+describe("beat clock", () => {
   it("an arm for an older turn never replaces a newer turn's timer", async () => {
     vi.useFakeTimers();
     const newer = vi.fn(async () => {});

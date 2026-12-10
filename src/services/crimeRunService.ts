@@ -8,8 +8,6 @@ import {
 } from "../data/crimeMinigameCatalog";
 import { getCrimeByKey } from "../data/crimeCatalog";
 import { shuffle } from "../utils/shuffle";
-import type { HeistState } from "../heist/types";
-import { ALARM_MS, activeMsAt } from "../heist/rules";
 
 // A run is kept well past the 1h crime cooldown so a run the player walked away
 // from is still there to be settled (fined) the next time they open `crime`.
@@ -26,10 +24,6 @@ export interface CrimeRun {
   boardSessionId?: string;
   /** Catalog option index shown at each button position for the current stage. */
   optionOrder?: number[];
-  /** Set on a heist run; text-stage runs leave it unset. */
-  heist?: HeistState;
-  /** A developer practice heist (`!heisttest`): never pays, fines or touches cooldowns. */
-  practice?: boolean;
 }
 
 export type StageAnswerResult =
@@ -92,13 +86,8 @@ export async function claimAbandonedCrimeRun(userId: string): Promise<CrimeRun |
   const raw = await redisService.getInstance().get(RUN_KEY(userId));
   if (!raw) return null;
   const run = JSON.parse(raw) as CrimeRun;
-  if (run.heist) {
-    // The alarm clock only runs while the bot is up: a paused run is resumed, not fined.
-    if (activeMsAt(run.heist, Date.now()) < ALARM_MS) return null;
-  } else {
-    const stage = getCurrentStageForRun(run);
-    if (stage && !isStageTimedOut(run, stage)) return null;
-  }
+  const stage = getCurrentStageForRun(run);
+  if (stage && !isStageTimedOut(run, stage)) return null;
   return (await swapRun(userId, raw, null)) ? run : null;
 }
 

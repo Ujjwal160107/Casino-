@@ -49,9 +49,17 @@ export interface EngineRun<S = unknown> {
   turn: number;
   state: S;
   hostData: Record<string, unknown>;
+  /** The turn right after the player's last press. A button drawn before it is a double click. */
+  pressTurn?: number;
 }
 
-export interface GameScreen { ownerId: string; edit(payload: object): Promise<unknown> }
+/** Where a run's screens go: the latest button press, or the message a command replied with. */
+export interface GameScreen {
+  ownerId: string;
+  edit(payload: object): Promise<unknown>;
+  /** Posts to the bot's log channel. `description` reads after the player's name. */
+  log?(title: string, description: string): Promise<void>;
+}
 
 /** What a finished game means. The engine never moves money itself. */
 export interface GameHost {
