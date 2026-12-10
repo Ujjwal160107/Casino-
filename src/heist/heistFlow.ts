@@ -5,6 +5,7 @@ import { getRoom } from "./rooms";
 import { payoutMultiplier, SPEED_BONUS } from "./rules";
 import { HeistAction, HeistStepResult, idleTickHeist, pressHeist } from "./heistRunService";
 import { buildHeistEndPayload, buildHeistPayload } from "./heistView";
+import type { HeistState } from "./types";
 import { armIdleClock, disarmIdleClock } from "./heistIdleClock";
 
 /** Where a heist's screens go: the latest interaction, or the message `!crime` re-sent. */
@@ -44,6 +45,13 @@ async function onStep(result: HeistStepResult, ctx: HeistContext): Promise<void>
   if (result.kind === "ended") return finishHeist(result.run, ctx);
 }
 
+const PRACTICE_RESULT: Record<Exclude<HeistState["outcome"], "playing">, string> = {
+  escaped: "you escaped with the gem.",
+  escaped_empty: "you escaped without the gem.",
+  caught: "a guard spotted you.",
+  alarm: "time ran out and the alarm tripped.",
+};
+
 async function finishHeist(run: CrimeRun, ctx: HeistContext): Promise<void> {
   disarmIdleClock(run.runId);
   const state = run.heist!;
@@ -51,7 +59,9 @@ async function finishHeist(run: CrimeRun, ctx: HeistContext): Promise<void> {
 
   let body: string;
   try {
-    if (outcome === "escaped_empty") {
+    if (run.practice) {
+      body = `Practice run: ${PRACTICE_RESULT[outcome]} No money, cooldown or heat changed.`;
+    } else if (outcome === "escaped_empty") {
       body = "You slipped out without the gem. No payout, no fine.";
     } else if (outcome === "escaped") {
       const mult = payoutMultiplier(state, getRoom(state.roomId)!);

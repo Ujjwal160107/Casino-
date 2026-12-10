@@ -27,6 +27,8 @@ export interface CrimeRun {
   optionOrder?: number[];
   /** Set on a heist run; text-stage runs leave it unset. */
   heist?: HeistState;
+  /** A developer practice heist (`!heisttest`): never pays, fines or touches cooldowns. */
+  practice?: boolean;
 }
 
 export type StageAnswerResult =

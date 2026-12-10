@@ -359,7 +359,7 @@ export async function settleAbandonedCrimeRun(
   guildId: string,
 ): Promise<CrimeExecuteResult | null> {
   const run = await claimAbandonedCrimeRun(userId);
-  if (!run) return null;
+  if (!run || run.practice) return null;
   return resolveCrimeFailure(userId, username, run.crimeKey, guildId);
 }
 

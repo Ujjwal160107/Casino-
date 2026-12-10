@@ -49,6 +49,7 @@ const ADMIN_COMMANDS = new Set([
   "global-announcement-send", "globalannouncementsend", "fortuna-global-send", "fortunaglobalsend",
   "set-credit-score", "setcreditscore",
   "test", "testwelcome",
+  "heisttest", "heist-test",
   "adminpanel", "admin-panel",
   "factory-reset", "factoryreset",
   "manage-property", "manageproperty", "property-admin", "propertyadmin",

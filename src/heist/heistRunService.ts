@@ -5,7 +5,7 @@ import { getCrimeByKey } from "../data/crimeCatalog";
 import { isTester } from "../utils/developerAccess";
 import { HEIST_CRIMES, HEIST_LIVE_CRIMES, HEIST_TIERS, HeistTier, getRoom, roomsForCrime } from "./rooms";
 import { Rng, applyIdleStep, applyMove, createHeist } from "./rules";
-import type { Dir, HeistState } from "./types";
+import type { Dir, HeistState, Room } from "./types";
 
 export type HeistAction = Dir | "smoke";
 
@@ -28,18 +28,40 @@ export async function startHeistRun(
   rng: Rng = Math.random,
   now: number = Date.now(),
 ): Promise<CrimeRun> {
-  const crime = getCrimeByKey(crimeKey);
   const rooms = roomsForCrime(crimeKey);
-  if (!crime || !rooms.length) throw new Error("This job has no heist yet.");
-  const room = rooms[Math.floor(rng() * rooms.length)];
+  if (!rooms.length) throw new Error("This job has no heist yet.");
+  return persistHeistRun(userId, rooms[Math.floor(rng() * rooms.length)], guildId, { boardSessionId }, rng, now);
+}
+
+/** A developer practice heist in a chosen room: same game, nothing at stake. */
+export function startPracticeHeist(
+  userId: string,
+  room: Room,
+  guildId: string,
+  rng: Rng = Math.random,
+  now: number = Date.now(),
+): Promise<CrimeRun> {
+  return persistHeistRun(userId, room, guildId, { practice: true }, rng, now);
+}
+
+async function persistHeistRun(
+  userId: string,
+  room: Room,
+  guildId: string,
+  extra: Pick<CrimeRun, "boardSessionId" | "practice">,
+  rng: Rng,
+  now: number,
+): Promise<CrimeRun> {
+  const crime = getCrimeByKey(room.crimeKey);
+  if (!crime) throw new Error("This job has no heist yet.");
   const run: CrimeRun = {
     runId: randomBytes(8).toString("hex"),
     ownerId: userId,
-    crimeKey,
+    crimeKey: room.crimeKey,
     guildId,
     stageIndex: 0,
     stageStartedAt: now,
-    boardSessionId,
+    ...extra,
     heist: createHeist(room, HEIST_TIERS[crime.tier as HeistTier].guards, rng, now),
   };
   await persistRun(run);

@@ -477,6 +477,11 @@ export async function routeMessage(client: Client, message: Message, prefix: str
       const { handleAsk } = require("./commands/economy/ask");
       return handleAsk(message, args);
     }
+    case "heisttest":
+    case "heist-test": {
+      const { handleHeistTest } = require("./commands/admin/heistTest");
+      return handleHeistTest(message, args);
+    }
     case "testwelcome": {
       const { handleTestWelcome } = require("./commands/admin/testwelcome");
       return handleTestWelcome(message);
