@@ -15,11 +15,12 @@ function argsFor(name: string, values: Record<string, string | number | { id: st
 }
 
 describe("slash registry", () => {
-  it("/heisttest is hidden from everyone but server admins, and offers every room", () => {
+  it("/heisttest is hidden from everyone but server admins: a level, then an optional room", () => {
     const json = buildCommand(SPEC_BY_NAME.get("heisttest")!).toJSON();
     expect(json.default_member_permissions).toBe("0");
-    expect(argsFor("heisttest", { room: "vault_b" })).toEqual(["vault_b"]);
-    expect(argsFor("heisttest", {})).toEqual([]);
+    expect((json.options as any[]).map((o) => [o.name, o.required])).toEqual([["level", true], ["room", false]]);
+    expect(argsFor("heisttest", { level: "8", room: "vault_b" })).toEqual(["8", "vault_b"]);
+    expect(argsFor("heisttest", { level: "9" })).toEqual(["9"]);
   });
 
   it("leaves every other command visible to all members", () => {

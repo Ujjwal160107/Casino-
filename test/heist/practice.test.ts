@@ -80,6 +80,26 @@ describe("!heisttest (developer practice heist)", () => {
     disarmIdleClock(r!.runId);
   });
 
+  it("a level number picks one of that level's rooms", async () => {
+    await run(["9"]);
+    const r = await getLiveHeist(dev);
+    expect((r?.state as HeistState).roomId).toMatch(/^train_[ab]$/);
+    expect(r?.hostData).toMatchObject({ levelId: 9, practice: true });
+    disarmIdleClock(r!.runId);
+  });
+
+  it("a level and a room plays that room", async () => {
+    await run(["8", "vault_b"]);
+    expect(((await getLiveHeist(dev))?.state as HeistState).roomId).toBe("vault_b");
+    disarmIdleClock((await getLiveHeist(dev))!.runId);
+  });
+
+  it("a room from another level is refused", async () => {
+    const reply = await run(["4", "vault_b"]);
+    expect(replyText(reply.mock.calls[0][0])).toContain("not part of");
+    expect(await getLiveHeist(dev)).toBeNull();
+  });
+
   it("a theme name picks one of that theme's rooms", async () => {
     await run(["estate"]);
     const r = await getLiveHeist(dev);

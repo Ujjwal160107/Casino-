@@ -6,6 +6,7 @@ import {
 } from "discord.js";
 import { RACKETS } from "../data/crimeFamilyCatalog";
 import { HEIST_ROOMS } from "../heist/rooms";
+import { HEIST_LEVELS } from "../heist/levels";
 
 /**
  * The single source of truth for slash commands.
@@ -70,10 +71,16 @@ export const SPECS: Spec[] = [
     },
     {
         name: "heisttest", desc: "Developer: practice heist, nothing at stake", adminOnly: true,
-        opts: [{
-            kind: "str", name: "room", desc: "Leave blank for a random room",
-            required: false, choices: HEIST_ROOMS.map((r) => r.id),
-        }],
+        opts: [
+            {
+                kind: "str", name: "level", desc: "Level 1 to 10", required: true,
+                choices: HEIST_LEVELS.map((l) => String(l.id)),
+            },
+            {
+                kind: "str", name: "room", desc: "One of that level's rooms; blank for a random one",
+                required: false, choices: HEIST_ROOMS.map((r) => r.id),
+            },
+        ],
     },
     { name: "start", desc: "Create your account and claim your starter kit" },
     { name: "vote", desc: "Vote for the bot and claim your reward" },
