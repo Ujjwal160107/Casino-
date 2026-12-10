@@ -68,28 +68,41 @@ async function persistHeistRun(
   return run;
 }
 
-// One CAS-guarded transition. A stale turn or a lost race is "invalid"; an
-// ended outcome removes the run atomically so only one caller settles it.
+/** How often a press retries after losing a race to an idle step. */
+const PRESS_RETRIES = 3;
+
+// One CAS-guarded transition. A run that is gone, or a button `accepts`
+// rejects, is "invalid"; an ended outcome removes the run atomically so only
+// one caller settles it. Losing the CAS re-reads and tries again, so a press is
+// never dropped just because an idle step landed first; a double click is
+// still rejected on the re-read.
 async function advance(
   userId: string,
   runId: string,
-  turn: number,
+  accepts: (state: HeistState) => boolean,
   step: (state: HeistState) => HeistState,
+  attempts: number,
 ): Promise<HeistStepResult> {
-  const raw = await redisService.getInstance().get(RUN_KEY(userId));
-  if (!raw) return { kind: "invalid" };
-  const run = JSON.parse(raw) as CrimeRun;
-  if (run.runId !== runId || !run.heist || run.heist.turn !== turn) return { kind: "invalid" };
+  for (let i = 0; i < attempts; i++) {
+    const raw = await redisService.getInstance().get(RUN_KEY(userId));
+    if (!raw) return { kind: "invalid" };
+    const run = JSON.parse(raw) as CrimeRun;
+    if (run.runId !== runId || !run.heist || !accepts(run.heist)) return { kind: "invalid" };
 
-  const next = step(run.heist);
-  if (next === run.heist) return { kind: "noop", run };
+    const next = step(run.heist);
+    if (next === run.heist) return { kind: "noop", run };
 
-  const updated: CrimeRun = { ...run, heist: next };
-  const ended = next.outcome !== "playing";
-  if (!await swapRun(userId, raw, ended ? null : updated)) return { kind: "invalid" };
-  return { kind: ended ? "ended" : "advanced", run: updated };
+    const updated: CrimeRun = { ...run, heist: next };
+    const ended = next.outcome !== "playing";
+    if (await swapRun(userId, raw, ended ? null : updated)) return { kind: ended ? "ended" : "advanced", run: updated };
+  }
+  return { kind: "invalid" };
 }
 
+/**
+ * A press is valid for the frame it was drawn on (`turn`) as long as no other
+ * press has landed since. Idle steps move the turn on without invalidating it.
+ */
 export function pressHeist(
   userId: string,
   runId: string,
@@ -98,9 +111,19 @@ export function pressHeist(
   rng: Rng = Math.random,
   now: number = Date.now(),
 ): Promise<HeistStepResult> {
-  return advance(userId, runId, turn, (s) => applyMove(s, getRoom(s.roomId)!, action, rng, now));
+  return advance(
+    userId,
+    runId,
+    (s) => turn >= (s.pressTurn ?? 0) && turn <= s.turn,
+    (s) => {
+      const n = applyMove(s, getRoom(s.roomId)!, action, rng, now);
+      return n === s ? s : { ...n, pressTurn: n.turn };
+    },
+    PRESS_RETRIES,
+  );
 }
 
+/** An idle step only applies to the exact turn it was armed for. */
 export function idleTickHeist(
   userId: string,
   runId: string,
@@ -108,5 +131,5 @@ export function idleTickHeist(
   rng: Rng = Math.random,
   now: number = Date.now(),
 ): Promise<HeistStepResult> {
-  return advance(userId, runId, turn, (s) => applyIdleStep(s, getRoom(s.roomId)!, rng, now));
+  return advance(userId, runId, (s) => s.turn === turn, (s) => applyIdleStep(s, getRoom(s.roomId)!, rng, now), 1);
 }

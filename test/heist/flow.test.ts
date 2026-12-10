@@ -105,6 +105,58 @@ describe("heist in the crime flow", () => {
     expect((await getCrimeRun(tester))?.heist).toEqual(run.heist);
   });
 
+  it("a move is answered with the new frame in one call: no separate acknowledgement", async () => {
+    const run = await nearExit({ fortuna: { x: 1, y: 2 } });
+    const i = fakeButton(`crime:hz:${tester}:${run.runId}:0:down`, { userId: tester });
+    await handleCrimeInteraction(i);
+    expect(i.order[0]).toBe("update");
+    expect(i.deferUpdate).not.toHaveBeenCalled();
+    expect(JSON.stringify(i.update.mock.calls)).toContain(`crime:hz:${tester}:${run.runId}:1:up`);
+    disarmIdleClock(run.runId);
+  });
+
+  it("the bot never acks a heist move early in index", async () => {
+    const { resolveEarlyAckStrategy } = await import("../../src/utils/interactionHelpers");
+    const id = `crime:hz:${tester}:r:0:up`;
+    expect(resolveEarlyAckStrategy(fakeButton(id, { userId: tester }), id)).toBe("skip");
+  });
+
+  it("a blocked move (into a wall) is still acknowledged, so Discord shows no error", async () => {
+    const run = await nearExit({ fortuna: { x: 1, y: 1 } });
+    const i = fakeButton(`crime:hz:${tester}:${run.runId}:0:up`, { userId: tester });
+    await handleCrimeInteraction(i);
+    expect(i.deferUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("a stale move is refused ephemerally, as the first and only response", async () => {
+    const run = await nearExit({});
+    const i = fakeButton(`crime:hz:${tester}:${run.runId}:9:right`, { userId: tester });
+    await handleCrimeInteraction(i);
+    expect(i.order).toEqual(["reply"]);
+    expect(i.ephemeral).toBe(true);
+    expect(said(i)).toContain("no longer valid");
+  });
+
+  it("a slow move is acknowledged before Discord's 3 s deadline, then edited", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const run = await nearExit({ fortuna: { x: 1, y: 2 } });
+    const i = fakeButton(`crime:hz:${tester}:${run.runId}:0:down`, { userId: tester });
+    const { redisService: redis } = await import("../../src/services/redisService");
+    const realGet = redis.getInstance().get.bind(redis.getInstance());
+    const spy = vi.spyOn(redis.getInstance(), "get").mockImplementationOnce(async (k: any) => {
+      await new Promise((r) => setTimeout(r, 2_600));
+      return realGet(k);
+    });
+    const done = handleCrimeInteraction(i);
+    await vi.advanceTimersByTimeAsync(2_700);
+    await done;
+    spy.mockRestore();
+    expect(i.order[0]).toBe("deferUpdate");
+    expect(i.update).not.toHaveBeenCalled();
+    expect(i.editReply).toHaveBeenCalled();
+    disarmIdleClock(run.runId);
+  });
+
   it("escape with the gem under par pays the speed bonus", async () => {
     const run = await nearExit({ hasGem: true });
     const i = fakeButton(`crime:hz:${tester}:${run.runId}:0:right`, { userId: tester });

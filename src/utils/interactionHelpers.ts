@@ -141,6 +141,47 @@ export async function ensureDeferredEphemeralReply(
   return safeDeferReply(interaction, { flags });
 }
 
+/** Discord voids an interaction not answered within 3 s; leave room for the network. */
+const UPDATE_FALLBACK_MS = 2_000;
+
+/**
+ * Runs `work` with an `edit` that answers the click with the new message in a
+ * single call (`update`) instead of acknowledging first and editing after: one
+ * round trip instead of two. If `work` hasn't edited after 2 s, the click is
+ * acknowledged so it can't expire, and the edit falls back to editing the reply.
+ * A click `work` never edits or replies to is acknowledged at the end.
+ * Later edits (e.g. a game's timer) keep working through the same `edit`.
+ */
+export async function withComponentUpdate(
+  interaction: MessageComponentInteraction,
+  work: (edit: (payload: InteractionEditReplyOptions) => Promise<boolean>) => Promise<void>,
+): Promise<void> {
+  let ack: Promise<boolean> | null = null;
+  const timer = setTimeout(() => { ack = ensureDeferredUpdate(interaction); }, UPDATE_FALLBACK_MS);
+  const settled = () => interaction.deferred || interaction.replied;
+
+  const edit = async (payload: InteractionEditReplyOptions): Promise<boolean> => {
+    clearTimeout(timer);
+    if (ack) await ack;
+    if (settled()) return safeEditReply(interaction, payload);
+    try {
+      await interaction.update(payload as never);
+      return true;
+    } catch (err) {
+      if (shouldIgnoreInteractionError(err)) return false;
+      throw err;
+    }
+  };
+
+  try {
+    await work(edit);
+  } finally {
+    clearTimeout(timer);
+    if (ack) await ack;
+    if (!settled()) await ensureDeferredUpdate(interaction);
+  }
+}
+
 export async function refreshMessageComponent(
   interaction: MessageComponentInteraction,
   build: () => Promise<InteractionEditReplyOptions>,
@@ -224,6 +265,9 @@ export function resolveEarlyAckStrategy(interaction: Interaction, customId: stri
   if (!interaction.isMessageComponent()) return "skip";
   const component = interaction as MessageComponentInteraction;
   if (component.replied || component.deferred) return "skip";
+
+  // Heist moves answer with the new frame in one call (withComponentUpdate).
+  if (customId.startsWith("crime:hz:")) return "skip";
 
   // These open a modal, and showModal must be the first response.
   if (customId === "invest_type_select") return "skip";

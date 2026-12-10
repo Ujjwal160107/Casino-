@@ -27,6 +27,7 @@ import { fmtCurrency } from "../utils/format";
 import { Mascot } from "../config/branding";
 import { logToChannel } from "../utils/discordLogger";
 import {
+  withComponentUpdate,
   ensureDeferredUpdate,
   safeEditReply,
   safeFollowUp,
@@ -142,26 +143,34 @@ async function handleMinigameAnswer(
   await safeEditReply(interaction, buildCrimeStagePayload(result.run, nextStage, crime.name, total));
 }
 
-function heistContext(interaction: ButtonInteraction, crimeName: string): HeistContext {
+function heistContext(
+  interaction: ButtonInteraction,
+  crimeName: string,
+  edit: HeistContext["edit"] = (payload) => safeEditReply(interaction, payload as never),
+): HeistContext {
   return {
     ownerId: interaction.user.id,
     username: interaction.user.username,
     guildId: interaction.guild!.id,
     crimeName,
-    edit: (payload) => safeEditReply(interaction, payload as never),
+    edit,
     log: (result) => logCrimeResult(interaction, result),
   };
 }
 
+// A move answers the click with the new frame in one call, not an ack and then
+// an edit: half the round trips, which is most of the lag a player feels.
 async function handleHeistPress(interaction: ButtonInteraction, parsed: ReturnType<typeof parseCrimeCustomId>) {
   const { ownerId, runId, turn, move } = parsed;
-  const run = await getCrimeRun(ownerId);
-  const crime = run && getCrimeByKey(run.crimeKey);
-  const valid = !!run?.heist && !!crime && run.runId === runId && turn !== undefined && !!move
-    && await pressHeistAction(heistContext(interaction, crime.name), runId!, turn, move as never);
-  if (!valid) {
-    await safeFollowUp(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
-  }
+  await withComponentUpdate(interaction, async (edit) => {
+    const run = await getCrimeRun(ownerId);
+    const crime = run && getCrimeByKey(run.crimeKey);
+    const valid = !!run?.heist && !!crime && run.runId === runId && turn !== undefined && !!move
+      && await pressHeistAction(heistContext(interaction, crime.name, (p) => edit(p as never)), runId!, turn, move as never);
+    if (!valid) {
+      await safeReply(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
+    }
+  });
 }
 
 export async function handleCrimeInteraction(interaction: Interaction) {
@@ -191,7 +200,6 @@ export async function handleCrimeInteraction(interaction: Interaction) {
         flags: MessageFlags.Ephemeral,
       });
     }
-    if (!await ensureDeferredUpdate(interaction)) return;
     return handleHeistPress(interaction, parsed);
   }
 

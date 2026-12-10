@@ -49,6 +49,7 @@ function fakeInteraction(customId: string, kind: Kind, opts: FakeOpts) {
   i.showModal = vi.fn(async (_modal: unknown) => { order.push("showModal"); });
   i.reply = vi.fn(async (o?: unknown) => { order.push("reply"); i.replied = true; i.ephemeral = isEphemeral(o); });
   i.editReply = vi.fn(async (_o?: unknown) => { order.push("editReply"); });
+  i.update = vi.fn(async (_o?: unknown) => { order.push("update"); i.replied = true; });
   i.followUp = vi.fn(async (_o?: unknown) => { order.push("followUp"); });
   return i;
 }
@@ -75,6 +76,7 @@ export function fakeModal(customId: string, fields: Record<string, string>, opts
 }
 
 /** Everything the interaction said back: every reply, editReply and followUp payload. */
-export function said(i: { reply: { mock: { calls: unknown[] } }; editReply: { mock: { calls: unknown[] } }; followUp: { mock: { calls: unknown[] } } }): string {
-  return JSON.stringify([...i.reply.mock.calls, ...i.editReply.mock.calls, ...i.followUp.mock.calls]);
+type Calls = { mock: { calls: unknown[] } };
+export function said(i: { reply: Calls; editReply: Calls; followUp: Calls; update?: Calls }): string {
+  return JSON.stringify([...i.reply.mock.calls, ...(i.update?.mock.calls ?? []), ...i.editReply.mock.calls, ...i.followUp.mock.calls]);
 }

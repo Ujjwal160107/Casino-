@@ -61,14 +61,37 @@ describe("heist run service", () => {
     expect((await getCrimeRun(id))?.heist?.turn).toBe(1);
   });
 
-  it("a press racing an idle tick on the same turn: exactly one wins", async () => {
+  it("a press still lands after idle steps moved the turn on, if no other press came first", async () => {
     const run = await freshRun();
-    const results = await Promise.all([
+    await idleTickHeist(id, run.runId, 0, keepGoing, NOW);
+    await idleTickHeist(id, run.runId, 1, keepGoing, NOW);
+    // The player pressed on the frame drawn at turn 0, before the idle frames arrived.
+    const r = await pressHeist(id, run.runId, 0, "right", keepGoing, NOW);
+    expect(r.kind).toBe("advanced");
+    expect((await getCrimeRun(id))?.heist?.fortuna).toEqual({ x: 1, y: 2 });
+  });
+
+  it("a double click moves once: the second press of the same frame is invalid", async () => {
+    const run = await freshRun();
+    expect((await pressHeist(id, run.runId, 0, "right", keepGoing, NOW)).kind).toBe("advanced");
+    expect((await pressHeist(id, run.runId, 0, "right", keepGoing, NOW)).kind).toBe("invalid");
+    expect((await getCrimeRun(id))?.heist?.moves).toBe(1);
+  });
+
+  it("a press racing an idle tick on the same turn still lands", async () => {
+    const run = await freshRun();
+    const [press] = await Promise.all([
       pressHeist(id, run.runId, 0, "right", keepGoing, NOW),
       idleTickHeist(id, run.runId, 0, keepGoing, NOW),
     ]);
-    expect(results.filter((r) => r.kind === "advanced")).toHaveLength(1);
-    expect((await getCrimeRun(id))?.heist?.turn).toBe(1);
+    expect(press.kind).toBe("advanced");
+    expect((await getCrimeRun(id))?.heist?.moves).toBe(1);
+  });
+
+  it("an idle tick for an old turn is ignored", async () => {
+    const run = await freshRun();
+    await pressHeist(id, run.runId, 0, "right", keepGoing, NOW);
+    expect((await idleTickHeist(id, run.runId, 0, keepGoing, NOW)).kind).toBe("invalid");
   });
 
   it("a blocked move returns noop and does not write", async () => {
