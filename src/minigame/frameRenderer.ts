@@ -20,6 +20,9 @@ export interface FrameSpec {
 }
 
 const HUD_PX = 28;
+const HUD_LINE_PX = 20;
+const HUD_FONT = "15px sans-serif";
+const HUD_PAD = 10;
 const BADGE_SIZE = 0.5;
 // Images are cached by asset name for the life of the process; a missing file
 // is cached as null so it is not looked up on every frame.
@@ -45,10 +48,26 @@ function placeholder(ctx: CanvasRenderingContext2D, label: string, x: number, y:
   ctx.fillText(label.slice(0, 8), x + 3, y + h / 2);
 }
 
+// The HUD is " · "-separated parts; wrap between parts so none is cut off.
+const measure = createCanvas(1, 1).getContext("2d");
+function wrapHud(hud: string, maxWidth: number): string[] {
+  measure.font = HUD_FONT;
+  const lines: string[] = [];
+  for (const part of hud.split(" · ")) {
+    const last = lines[lines.length - 1];
+    const joined = last === undefined ? part : `${last} · ${part}`;
+    if (last !== undefined && measure.measureText(joined).width <= maxWidth) lines[lines.length - 1] = joined;
+    else lines.push(part);
+  }
+  return lines.length ? lines : [""];
+}
+
 export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   const w = spec.cols * spec.cellPx;
   const h = spec.rows * spec.cellPx;
-  const canvas = createCanvas(w, h + HUD_PX);
+  const hudLines = wrapHud(spec.hud, w - 2 * HUD_PAD);
+  const hudPx = HUD_PX + (hudLines.length - 1) * HUD_LINE_PX;
+  const canvas = createCanvas(w, h + hudPx);
   const ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
@@ -78,10 +97,10 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   }
 
   ctx.fillStyle = "#14161c";
-  ctx.fillRect(0, h, w, HUD_PX);
+  ctx.fillRect(0, h, w, hudPx);
   ctx.fillStyle = "#f0f0f0";
-  ctx.font = "15px sans-serif";
-  ctx.fillText(spec.hud, 10, h + 19);
+  ctx.font = HUD_FONT;
+  hudLines.forEach((line, i) => ctx.fillText(line, HUD_PAD, h + 19 + i * HUD_LINE_PX));
 
   return canvas.toBuffer("image/png");
 }

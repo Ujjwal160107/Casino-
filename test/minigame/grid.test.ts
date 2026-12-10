@@ -20,3 +20,18 @@ describe("frame grid lines", () => {
     expect(grid[0]).toBe(255);
   });
 });
+
+describe("frame HUD", () => {
+  const hud = "Spotted! Get out of sight · Moves 0/12 · Time left 3:00 · Smoke ready · Second chance ready";
+
+  it("wraps a long HUD onto more lines instead of cutting it off", async () => {
+    const narrow = await loadImage(await renderFrame({ ...spec, cols: 7, rows: 5, cellPx: 64, hud }));
+    const short = await loadImage(await renderFrame({ ...spec, cols: 7, rows: 5, cellPx: 64, hud: "Moves 0/12" }));
+    expect(narrow.height).toBeGreaterThan(short.height);
+  });
+
+  it("keeps a single line when the HUD fits", async () => {
+    const wide = await loadImage(await renderFrame({ ...spec, cols: 13, rows: 9, cellPx: 64, hud: "Moves 0/26 · Time left 3:00 · Smoke ready" }));
+    expect(wide.height).toBe(9 * 64 + 28);
+  });
+});
