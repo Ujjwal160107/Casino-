@@ -49,8 +49,10 @@ function placeholder(ctx: CanvasRenderingContext2D, label: string, x: number, y:
 }
 
 // The HUD is " · "-separated parts; wrap between parts so none is cut off.
-const measure = createCanvas(1, 1).getContext("2d");
+// Created on first use, not at import, so modules that mock canvas can still load this one.
+let measureCtx: CanvasRenderingContext2D | null = null;
 function wrapHud(hud: string, maxWidth: number): string[] {
+  const measure = (measureCtx ??= createCanvas(1, 1).getContext("2d"));
   measure.font = HUD_FONT;
   const lines: string[] = [];
   for (const part of hud.split(" · ")) {
