@@ -3,6 +3,7 @@ import prisma from "../utils/prisma";
 import { redisService } from "../services/redisService";
 import { casSwap } from "../utils/redisCas";
 import { DIFFICULTIES, type Difficulty } from "../heist/levels";
+import { SHOP_CATALOG } from "../utils/shopCatalog";
 
 // Heist gear wears out: each heist takes `wear` durability from the unit in
 // use. A stack's durability belongs to that unit; when it runs out, the unit
@@ -15,6 +16,12 @@ const LOCK_WAIT_MS = 3_000;
 const CAS_ATTEMPTS = 5;
 
 export interface GearStatus { owned: number; durability: number }
+
+/** The shop name of the gear a difficulty needs, e.g. "Thieves Gloves". */
+export function gearName(d: Difficulty): string {
+  const key = DIFFICULTIES[d].gearKey;
+  return SHOP_CATALOG.find((i) => i.key === key)?.name ?? key;
+}
 
 async function gearRow(userId: string, d: Difficulty) {
   return prisma.inventory.findFirst({

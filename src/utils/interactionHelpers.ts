@@ -242,6 +242,7 @@ export function shouldEarlyAcknowledgeInIndex(customId: string): boolean {
   if (customId.startsWith("ask_")) return true;
   if (customId.startsWith("crime:")) return true;
   if (customId.startsWith("game:")) return true;
+  if (customId.startsWith("hc:")) return true;
   if (customId === "pay_bail") return true;
 
   // Hunt/zoo buttons are ack'd inside huntInteractionHandler (deferUpdate vs deferReply varies by action).
@@ -312,6 +313,7 @@ export function resolveEarlyAckStrategy(interaction: Interaction, customId: stri
     "ask_",
     "crime:",
     "game:",
+    "hc:",
   ];
   if (updatePrefixes.some((prefix) => customId.startsWith(prefix))) return "deferUpdate";
 

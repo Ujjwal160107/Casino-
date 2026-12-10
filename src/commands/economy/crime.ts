@@ -12,6 +12,11 @@ import { getLiveHeist, settleExpiredHeist } from "../../crime/crimeHost";
 import { isBeatArmed } from "../../minigame/engine/beatClock";
 import { showGame } from "../../minigame/engine/runner";
 import { messageScreen } from "../../minigame/engine/screens";
+import { randomBytes } from "crypto";
+import { redisService } from "../../services/redisService";
+import { hasHeistCrime } from "../../crime/heistCrimeGate";
+import { buildDifficultyScreen } from "../../crime/crimeScreens";
+import { HEIST_CRIME_SESSION_TTL, heistCrimeSessionKey } from "../../handlers/heistCrimeInteractionHandler";
 
 export async function handleCrime(message: Message) {
   if (!message.guild) return;
@@ -63,6 +68,12 @@ export async function handleCrime(message: Message) {
     const last = await getLastCrimeResult(message.author.id);
     const payload = await buildCrimeCooldownPayload(message.author.id, cooldown.expiresAt, prefix, last);
     return message.reply(payload);
+  }
+
+  if (hasHeistCrime(message.author.id)) {
+    const sessionId = randomBytes(6).toString("hex");
+    await redisService.set(heistCrimeSessionKey(message.author.id), { sessionId }, HEIST_CRIME_SESSION_TTL);
+    return message.reply(await buildDifficultyScreen(message.author.id, sessionId) as never);
   }
 
   const session = await getOrCreateCrimeSession(message.author.id);
