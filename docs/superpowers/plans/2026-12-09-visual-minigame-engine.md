@@ -119,9 +119,9 @@ export type StepResult<S = unknown> =
 ```
 
 `registry.ts`: `registerGame(g: GameModule<any, any>): void` (throws on duplicate id), `getGame(id: string): GameModule<any, any> | undefined`, `gamesInPool(pool: string): GameModule<any, any>[]`.
-`runStore.ts`: `runKey(host: HostKind, ownerId: string) => \`game_run:${host}:${ownerId}\``, TTL 4 h; `getEngineRun(host, ownerId): Promise<EngineRun | null>`; `startEngineRun(host, ownerId, gameId, hostData, params, rng?, now?, previousVariant?): Promise<{ run: EngineRun; variant: string }>`; `stepEngineRun(host, ownerId, runId, turn, step: (s) => S): Promise<StepResult>` — same rules as heist `advance()`: stale run/turn → invalid; same state → noop; `result(next) !== null` → delete via CAS and return `ended`; otherwise bump `turn` and CAS-save.
+`runStore.ts`: `runKey(host: HostKind, ownerId: string) => \`game_run:${host}:${ownerId}\``, TTL 4 h; `getEngineRun(host, ownerId): Promise<EngineRun | null>`; `startEngineRun(host, ownerId, gameId, hostData, params, rng?, now?, previousVariant?): Promise<{ run: EngineRun; variant: string } | null>` — claims the key with `SET NX` (null = a run already exists; nothing written); `stepEngineRun(host, ownerId, runId, turn, step: (s) => S): Promise<StepResult>` — same rules as heist `advance()`: stale run/turn → invalid; same state → noop; `result(next) !== null` → delete via CAS and return `ended`; otherwise bump `turn` and CAS-save.
 
-- [ ] **Step 1: Write failing tests** with a fake counter game (press +1, ends at 3): start persists under `game_run:work:<id>`; step with a stale turn → invalid; reaching 3 → `ended` and the key is gone; two concurrent steps on the same turn → exactly one `advanced`.
+- [ ] **Step 1: Write failing tests** with a fake counter game (press +1, ends at 3): start persists under `game_run:work:<id>`; a second start while one is live returns null and leaves the first run untouched; step with a stale turn → invalid; reaching 3 → `ended` and the key is gone; two concurrent steps on the same turn → exactly one `advanced`.
 - [ ] **Step 2: Run, expect FAIL.**
 - [ ] **Step 3: Implement** the three files.
 - [ ] **Step 4: Run, expect PASS.**
@@ -171,13 +171,13 @@ Beat fire → `stepEngineRun(..., s => game.beat(s, rng, now))` → advanced: `s
 ### Task 5: Move the heist onto the engine
 
 **Files:**
-- Create: `src/heist/heistGame.ts`, `src/heist/crimeHost.ts`
+- Create: `src/heist/heistGame.ts`, `src/crime/crimeHost.ts` (crime is the host; the heist-crime plan grows it)
 - Modify: `src/heist/heistView.ts` (keep `heistFrameSpec`; buttons via `GameView.rows`), `src/handlers/crimeInteractionHandler.ts:24-25,145-195,276-281`, `src/commands/economy/crime.ts:36-50`, `src/services/crimeRunService.ts` (drop `heist` field and its branch in `claimAbandonedCrimeRun`), `src/services/crimeService.ts:15`
 - Delete: `src/heist/heistRunService.ts`, `src/heist/heistFlow.ts`, `src/minigame/dpad.ts`, `src/commands/economy/crimeUi.ts` `hz` parsing
 - Test: rewrite `test/heist/run-service.test.ts`, `flow.test.ts`, `idle-clock.test.ts` against the engine; keep `rules.test.ts`, `rooms.test.ts`, `view.test.ts` green
 
 **Interfaces:**
-- Produces: `heistGame: GameModule<HeistState, { crimeKey: string }>` (`pool: null`, `beatMs: IDLE_STEP_MS`, `create` picks the room and guard count exactly as `startHeistRun` does, `variant` = room id, avoiding `previousVariant` when the crime has 2 rooms; `result`: escaped → `{win, multiplier: payoutMultiplier}`, escaped_empty → `{partial, summary: "You slipped out without the gem. No payout, no fine."}`, caught/alarm → `fail`); `isHeistCrimeFor(userId, crimeKey)` moves to `src/heist/heistGame.ts` unchanged. `crimeHost.settle`: win → `resolveCrimeSuccess(..., multiplier)` + speed-bonus line; partial → no money (heist meaning); fail → `resolveCrimeFailure` with the alarm / spotted line; logs via `logCrimeResult`.
+- Produces: `heistGame: GameModule<HeistState, { crimeKey: string }>` (`pool: null`, `beatMs: IDLE_STEP_MS`, `create` picks the room and guard count exactly as `startHeistRun` does, `variant` = room id, avoiding `previousVariant` when the crime has 2 rooms; `result`: escaped → `{win, multiplier: payoutMultiplier}`, escaped_empty → `{partial, summary: "You slipped out without the gem. No payout, no fine."}`, caught/alarm → `fail`); `isHeistCrimeFor(userId, crimeKey)` moves to `src/heist/heistGame.ts` unchanged. `crimeHost.settle`: win → `resolveCrimeSuccess(..., multiplier)` + speed-bonus line; partial → no money (heist meaning); fail → `resolveCrimeFailure` with the alarm / spotted line; logs via `logCrimeResult`. `hostData.practice === true` (from `/heisttest`) → no money, cooldown or heat; the body is today's "Practice run: …" line, and an abandoned practice run is cleared without a fine.
 - Heist runs live at `game_run:crime:<id>` (spec said they share `crime_run:<id>`; a separate key is simpler and `!crime` checks both, so still one crime at a time). `!crime` treats a live crime engine run as "a crime in progress": resume it (beat not armed) or say "Heist in progress" (armed), before checking `crime_run`. Abandoned: `!crime` settles a crime engine run as fail only when `heistGame.expired(state, now)` (active time ≥ `ALARM_MS`).
 
 - [ ] **Step 1: Port the heist tests** to the engine API (same scenarios: CAS double press, stale turn, restart resume, abandoned past alarm → fined, paused → resumed, escaped pays with multiplier).
