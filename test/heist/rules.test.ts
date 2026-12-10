@@ -7,14 +7,14 @@ import {
   payoutMultiplier,
   SPEED_BONUS,
 } from "../../src/heist/rules";
-import { parseRoom, HEIST_ROOMS, HEIST_TIERS } from "../../src/heist/rooms";
-import { getCrimeByKey } from "../../src/data/crimeCatalog";
+import { parseRoom, HEIST_ROOMS } from "../../src/heist/rooms";
+import { getLevel } from "../../src/heist/levels";
 import type { Guard, HeistState, Room } from "../../src/heist/types";
 
 const NOW = 1_000_000;
 const keepGoing = () => 0.99; // never turns voluntarily
 
-const OPEN = parseRoom("t_open", "test", 20, [
+const OPEN = parseRoom("t_open", 0, 20, [
   "#########",
   "S.......#",
   "S.......E",
@@ -75,7 +75,7 @@ describe("second chance", () => {
   });
 
   it("breaking line of sight after the warning keeps playing", () => {
-    const room = parseRoom("t_hide", "test", 20, [
+    const room = parseRoom("t_hide", 0, 20, [
       "#########",
       "S.c.....#",
       "S.......E",
@@ -105,14 +105,14 @@ describe("second chance", () => {
 });
 
 describe("cone length", () => {
-  it("Bait Warehouse guards see 2 cells; Eclipse and Vault guards see 3", () => {
-    const far = (key: string) => {
-      const room = parseRoom("t_cone", key, 20, ["#########", "S.......#", "S.......E", "S.......#", "#########"]);
+  it("easy guards see 2 cells; medium and hard guards see 3", () => {
+    const far = (levelId: number) => {
+      const room = parseRoom("t_cone", levelId, 20, ["#########", "S.......#", "S.......E", "S.......#", "#########"]);
       return Math.max(...visibleCells(guard(6, 2, "left"), room).map((p) => 6 - p.x));
     };
-    expect(far("bait_warehouse_heist")).toBe(2);
-    expect(far("eclipse_night_rob")).toBe(3);
-    expect(far("bank_vault_heist")).toBe(3);
+    expect(far(4)).toBe(2);
+    expect(far(5)).toBe(3);
+    expect(far(8)).toBe(3);
   });
 });
 
@@ -138,7 +138,7 @@ describe("heist rules", () => {
   });
 
   it("standing on cover inside a cone is not caught", () => {
-    const room = parseRoom("t_cover", "test", 20, [
+    const room = parseRoom("t_cover", 0, 20, [
       "#########",
       "S.......#",
       "Sc......E",
@@ -160,7 +160,7 @@ describe("heist rules", () => {
   });
 
   it("walls block sight", () => {
-    const room = parseRoom("t_wall", "test", 20, [
+    const room = parseRoom("t_wall", 0, 20, [
       "#########",
       "S.......#",
       "S.#.....E",
@@ -232,10 +232,10 @@ describe("heist rules", () => {
 
   it("createHeist never places a guard that sees a start cell", () => {
     for (const room of HEIST_ROOMS) {
-      const tier = getCrimeByKey(room.crimeKey)!.tier as keyof typeof HEIST_TIERS;
+      const guards = getLevel(room.levelId)!.guards;
       for (let seed = 1; seed <= 100; seed++) {
-        const s = createHeist(room, HEIST_TIERS[tier].guards, mulberry32(seed), NOW);
-        expect(s.guards.length).toBe(HEIST_TIERS[tier].guards);
+        const s = createHeist(room, guards, mulberry32(seed), NOW);
+        expect(s.guards.length).toBe(guards);
         expect(room.cells[s.fortuna.y][s.fortuna.x]).toBe("start");
         expect(room.cells[s.gem!.y][s.gem!.x]).toBe("floor");
         const seen = new Set<string>();

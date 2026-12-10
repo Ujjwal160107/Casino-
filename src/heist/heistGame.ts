@@ -1,17 +1,17 @@
-import { getCrimeByKey } from "../data/crimeCatalog";
 import { isTester } from "../utils/developerAccess";
 import { applicationEmojiName } from "../utils/applicationEmojiNames";
 import { registerGame, getGame } from "../minigame/engine/registry";
 import type { GameButton, GameModule, GameResult } from "../minigame/engine/types";
-import { HEIST_CRIMES, HEIST_LIVE_CRIMES, HEIST_TIERS, HeistTier, getRoom, roomsForCrime } from "./rooms";
+import { HEIST_CRIMES, HEIST_LIVE_CRIMES, getRoom, roomsForLevel } from "./rooms";
+import { getLevel } from "./levels";
 import { ALARM_MS, IDLE_STEP_MS, activeMsAt, applyIdleStep, applyMove, createHeist, payoutMultiplier } from "./rules";
 import { heistFrameSpec } from "./heistView";
 import { END_CAUGHT, END_ESCAPED, HEIST_APPLICATION_EMOJI_PREFIX } from "./heistAssets";
 import type { Dir, HeistState } from "./types";
 
 export interface HeistParams {
-  crimeKey: string;
-  /** A fixed room (developer practice); otherwise one of the crime's rooms. */
+  levelId: number;
+  /** A fixed room (developer practice); otherwise one of the level's rooms. */
   roomId?: string;
 }
 
@@ -37,17 +37,17 @@ export const heistGame: GameModule<HeistState, HeistParams> = {
   pool: null,
   beatMs: IDLE_STEP_MS,
 
-  create(rng, now, previousVariant, { crimeKey, roomId }) {
-    const crime = getCrimeByKey(crimeKey);
-    if (!crime || !HEIST_CRIMES.has(crimeKey)) throw new Error("This job has no heist yet.");
-    const all = roomsForCrime(crimeKey);
+  create(rng, now, previousVariant, { levelId, roomId }) {
+    const level = getLevel(levelId);
+    const all = roomsForLevel(levelId);
+    if (!level || !all.length) throw new Error("This heist isn't ready yet.");
     const fixed = roomId ? all.find((r) => r.id === roomId) : undefined;
-    if (roomId && !fixed) throw new Error(`Room ${roomId} is not part of ${crime.name}.`);
+    if (roomId && !fixed) throw new Error(`Room ${roomId} is not part of ${level.name}.`);
     // Never the same room twice in a row when the crime has another.
     const fresh = all.filter((r) => r.id !== previousVariant);
     const pool = fresh.length ? fresh : all;
     const chosen = fixed ?? pool[Math.floor(rng() * pool.length)];
-    return { state: createHeist(chosen, HEIST_TIERS[crime.tier as HeistTier].guards, rng, now), variant: chosen.id };
+    return { state: createHeist(chosen, level.guards, rng, now), variant: chosen.id };
   },
 
   press(state, action, rng, now) {

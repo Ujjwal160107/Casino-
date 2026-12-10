@@ -44,7 +44,7 @@ export async function handleHeistTest(message: Message, args: string[]) {
     await redisService.getInstance().del(runKey("crime", userId));
   }
 
-  const run = await startPracticeHeist(userId, message.author.username, message.guild.id, room.crimeKey, room.id);
+  const run = await startPracticeHeist(userId, message.author.username, message.guild.id, room);
   if (!run) return message.reply(v2Reply(errorContainer("A crime in progress", "Finish your current crime run before a practice heist.")));
   await showGame(run, messageScreen(message));
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { HEIST_CRIMES, HEIST_LIVE_CRIMES, HEIST_TIERS, roomsForCrime, getRoom } from "../../src/heist/rooms";
-import { getCrimeByKey } from "../../src/data/crimeCatalog";
+import { HEIST_CRIMES, HEIST_LIVE_CRIMES, HEIST_ROOMS, roomsForLevel } from "../../src/heist/rooms";
+import { LEGACY_CRIME_LEVEL } from "../../src/heist/levels";
 import type { Pos, Room } from "../../src/heist/types";
 
 const KEYS = ["bait_warehouse_heist", "eclipse_night_rob", "bank_vault_heist"];
@@ -36,28 +36,11 @@ describe("heist rooms", () => {
   });
 
   it("every heist crime has 2 or more rooms", () => {
-    for (const k of KEYS) expect(roomsForCrime(k).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("Bait Warehouse is the small easy map: 7x5 with 1 guard", () => {
-    expect(HEIST_TIERS.high).toMatchObject({ width: 7, height: 5, guards: 1, cone: 2 });
-  });
-
-  it("room size matches its tier", () => {
-    for (const k of KEYS) {
-      const tier = getCrimeByKey(k)!.tier as keyof typeof HEIST_TIERS;
-      for (const room of roomsForCrime(k)) {
-        expect(room.width).toBe(HEIST_TIERS[tier].width);
-        expect(room.height).toBe(HEIST_TIERS[tier].height);
-        expect(room.cells.length).toBe(room.height);
-        room.cells.forEach((row) => expect(row.length).toBe(room.width));
-        expect(getRoom(room.id)).toBe(room);
-      }
-    }
+    for (const k of KEYS) expect(roomsForLevel(LEGACY_CRIME_LEVEL[k]).length).toBeGreaterThanOrEqual(2);
   });
 
   it("every room has a start area, an exit, and walls on its border except start and exit", () => {
-    for (const k of KEYS) for (const room of roomsForCrime(k)) {
+    for (const room of HEIST_ROOMS) {
       expect(cellsOf(room, "start").length).toBeGreaterThan(0);
       expect(cellsOf(room, "exit").length).toBeGreaterThan(0);
       room.cells.forEach((row, y) => row.forEach((c, x) => {
@@ -68,7 +51,7 @@ describe("heist rooms", () => {
   });
 
   it("every non-wall cell is reachable from the start area", () => {
-    for (const k of KEYS) for (const room of roomsForCrime(k)) {
+    for (const room of HEIST_ROOMS) {
       const dist = bfs(room, cellsOf(room, "start"));
       room.cells.forEach((row, y) => row.forEach((c, x) => {
         if (c !== "wall") expect(dist.has(`${x},${y}`), `${room.id} ${x},${y}`).toBe(true);
@@ -77,7 +60,7 @@ describe("heist rooms", () => {
   });
 
   it("par is greater than the shortest start to exit path", () => {
-    for (const k of KEYS) for (const room of roomsForCrime(k)) {
+    for (const room of HEIST_ROOMS) {
       const dist = bfs(room, cellsOf(room, "start"));
       const shortest = Math.min(...cellsOf(room, "exit").map((p) => dist.get(`${p.x},${p.y}`)!));
       expect(room.par).toBeGreaterThan(shortest);

@@ -8,7 +8,7 @@ import type { HeistState } from "../../src/heist/types";
 const NOW = 5_000_000;
 const KEY = "bait_warehouse_heist";
 const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length]; };
-const fresh = (roomId = "warehouse_a") => heistGame.create(seq(0.99), NOW, null, { crimeKey: KEY, roomId }).state;
+const fresh = (roomId = "warehouse_a") => heistGame.create(seq(0.99), NOW, null, { levelId: 4, roomId }).state;
 const ended = (s: Partial<HeistState>): HeistState => ({ ...fresh(), ...s });
 
 describe("heist game module", () => {
@@ -18,24 +18,25 @@ describe("heist game module", () => {
     expect(heistGame.beatMs).toBe(5_000);
   });
 
-  it("starts in one of the crime's rooms, and the variant is the room id", () => {
-    const { state, variant } = heistGame.create(Math.random, NOW, null, { crimeKey: KEY });
+  it("starts in one of the level's rooms, and the variant is the room id", () => {
+    const { state, variant } = heistGame.create(Math.random, NOW, null, { levelId: 4 });
     expect(["warehouse_a", "warehouse_b"]).toContain(state.roomId);
     expect(variant).toBe(state.roomId);
   });
 
   it("never repeats the previous room when the crime has two", () => {
     for (let i = 0; i < 20; i++) {
-      expect(heistGame.create(Math.random, NOW, "warehouse_a", { crimeKey: KEY }).state.roomId).toBe("warehouse_b");
+      expect(heistGame.create(Math.random, NOW, "warehouse_a", { levelId: 4 }).state.roomId).toBe("warehouse_b");
     }
   });
 
   it("a named room (practice) is used as given", () => {
-    expect(heistGame.create(Math.random, NOW, null, { crimeKey: "bank_vault_heist", roomId: "vault_b" }).state.roomId).toBe("vault_b");
+    expect(heistGame.create(Math.random, NOW, null, { levelId: 8, roomId: "vault_b" }).state.roomId).toBe("vault_b");
   });
 
-  it("guard count comes from the crime's tier", () => {
-    expect(heistGame.create(Math.random, NOW, null, { crimeKey: "bank_vault_heist" }).state.guards).toHaveLength(4);
+  it("guard count comes from the level", () => {
+    expect(heistGame.create(Math.random, NOW, null, { levelId: 8 }).state.guards).toHaveLength(3);
+    expect(heistGame.create(Math.random, NOW, null, { levelId: 4 }).state.guards).toHaveLength(1);
   });
 
   it("ignores any action that is not a move or smoke", () => {

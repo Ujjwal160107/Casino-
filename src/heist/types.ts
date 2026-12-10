@@ -4,7 +4,7 @@ export type Cell = "wall" | "floor" | "cover" | "start" | "exit";
 
 export interface Room {
   id: string;
-  crimeKey: string;
+  levelId: number;
   width: number;
   height: number;
   /** Indexed [y][x]. */

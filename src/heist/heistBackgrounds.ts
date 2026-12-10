@@ -1,5 +1,6 @@
 import { createCanvas, Image } from "canvas";
 import type { Room } from "./types";
+import { getLevel, type HeistTheme } from "./levels";
 
 // Room backgrounds are composed from per-theme floor and wall tiles laid on
 // the room grid, so walls always sit exactly where the rules put them.
@@ -10,16 +11,10 @@ const FLOOR_SPAN = 2;
 const FLAT_FLOOR = "#3f4148";
 const FLAT_WALL = "#17181d";
 
-export type HeistTheme = "warehouse" | "estate" | "vault";
-
-const THEME_BY_CRIME: Record<string, HeistTheme> = {
-  bait_warehouse_heist: "warehouse",
-  eclipse_night_rob: "estate",
-  bank_vault_heist: "vault",
-};
-
 export function themeOf(room: Room): HeistTheme {
-  return THEME_BY_CRIME[room.crimeKey];
+  const level = getLevel(room.levelId);
+  if (!level) throw new Error(`Heist room ${room.id} has no level.`);
+  return level.theme;
 }
 
 export const tileAsset = (theme: HeistTheme, kind: "floor" | "wall") => `heist_tile_${theme}_${kind}`;

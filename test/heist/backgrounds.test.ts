@@ -4,8 +4,11 @@ import { composeRoomBackground, BG_CELL_PX, themeOf } from "../../src/heist/heis
 import { getRoom, HEIST_ROOMS } from "../../src/heist/rooms";
 
 describe("heist room backgrounds", () => {
-  it("every room has a tile theme", () => {
-    for (const room of HEIST_ROOMS) expect(["warehouse", "estate", "vault"]).toContain(themeOf(room));
+  it("every room takes its level's tile theme", () => {
+    expect(HEIST_ROOMS.map((r) => [r.id, themeOf(r)])).toEqual([
+      ["warehouse_a", "warehouse"], ["warehouse_b", "warehouse"], ["estate_a", "estate"],
+      ["estate_b", "estate"], ["vault_a", "vault"], ["vault_b", "vault"],
+    ]);
   });
 
   it("is the room's size and draws walls exactly on wall cells", async () => {

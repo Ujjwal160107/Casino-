@@ -4,7 +4,8 @@ import { formatCrimeResultBody } from "../commands/economy/crimeUi";
 import { fmtCurrency } from "../utils/format";
 import { heistGame, type HeistParams } from "../heist/heistGame";
 import { SPEED_BONUS } from "../heist/rules";
-import type { HeistState } from "../heist/types";
+import type { HeistState, Room } from "../heist/types";
+import { LEGACY_CRIME_LEVEL, getLevel } from "../heist/levels";
 import { registerHost } from "../minigame/engine/runner";
 import { getEngineRun, startEngineRun, stepEngineRun } from "../minigame/engine/runStore";
 import { buildEndPayload } from "../minigame/engine/view";
@@ -12,7 +13,9 @@ import { getLastVariant, setLastVariant } from "../minigame/engine/variantMemory
 import type { EngineRun, GameHost, GameResult, GameScreen, Rng } from "../minigame/engine/types";
 
 export interface CrimeHostData {
-  crimeKey: string;
+  levelId: number;
+  /** The old crime-board crime this heist plays, until that board is removed. */
+  crimeKey?: string;
   username: string;
   guildId: string;
   /** A developer practice heist (`/heisttest`): never pays, fines or touches cooldowns. */
@@ -21,7 +24,10 @@ export interface CrimeHostData {
 }
 
 const data = (run: EngineRun) => run.hostData as unknown as CrimeHostData;
-const crimeName = (run: EngineRun) => getCrimeByKey(data(run).crimeKey)?.name ?? "Heist";
+function heistName(run: EngineRun): string {
+  const d = data(run);
+  return (d.crimeKey && getCrimeByKey(d.crimeKey)?.name) || getLevel(d.levelId)?.name || "Heist";
+}
 
 const PRACTICE_RESULT: Record<Exclude<HeistState["outcome"], "playing">, string> = {
   escaped: "you escaped with the gem.",
@@ -42,7 +48,7 @@ async function logResult(screen: GameScreen, result: CrimeExecuteResult): Promis
 export const crimeHost: GameHost = {
   title(run) {
     const d = data(run);
-    return d.practice ? `Practice: ${crimeName(run)} (${(run.state as HeistState).roomId})` : crimeName(run);
+    return d.practice ? `Practice: ${getLevel(d.levelId)?.name ?? "Heist"} (${(run.state as HeistState).roomId})` : heistName(run);
   },
 
   async settle(run, result: GameResult, screen) {
@@ -52,6 +58,7 @@ export const crimeHost: GameHost = {
       return `Practice run: ${PRACTICE_RESULT[state.outcome as keyof typeof PRACTICE_RESULT]} No money, cooldown or heat changed.`;
     }
     if (result.outcome === "partial") return result.summary;
+    if (!d.crimeKey) throw new Error("This heist has no crime to settle.");
     if (result.outcome === "win") {
       const multiplier = result.multiplier ?? 1;
       const outcome = await resolveCrimeSuccess(run.ownerId, d.username, d.crimeKey, d.guildId, multiplier);
@@ -69,27 +76,29 @@ registerHost("crime", crimeHost);
 
 async function startHeist(userId: string, hostData: CrimeHostData, rng: Rng, now: number): Promise<EngineRun | null> {
   const previous = hostData.roomId ? null : await getLastVariant(userId, heistGame.id);
-  const params: HeistParams = { crimeKey: hostData.crimeKey, roomId: hostData.roomId };
+  const params: HeistParams = { levelId: hostData.levelId, roomId: hostData.roomId };
   const started = await startEngineRun("crime", userId, heistGame.id, { ...hostData }, params, rng, now, previous);
   if (!started) return null;
   if (!hostData.practice) await setLastVariant(userId, heistGame.id, started.variant);
   return started.run;
 }
 
-/** Starts a heist crime. Null when the player already has a crime game running. */
+/** Starts one of the old board's heist crimes. Null when the player already has a crime game running. */
 export function startHeistCrime(
   userId: string, username: string, guildId: string, crimeKey: string,
   rng: Rng = Math.random, now: number = Date.now(),
 ): Promise<EngineRun | null> {
-  return startHeist(userId, { crimeKey, username, guildId }, rng, now);
+  const levelId = LEGACY_CRIME_LEVEL[crimeKey];
+  if (!levelId) throw new Error("This job has no heist yet.");
+  return startHeist(userId, { levelId, crimeKey, username, guildId }, rng, now);
 }
 
 /** Starts a developer practice heist in a given room. Null when a crime game is running. */
 export function startPracticeHeist(
-  userId: string, username: string, guildId: string, crimeKey: string, roomId: string,
+  userId: string, username: string, guildId: string, room: Room,
   rng: Rng = Math.random, now: number = Date.now(),
 ): Promise<EngineRun | null> {
-  return startHeist(userId, { crimeKey, username, guildId, practice: true, roomId }, rng, now);
+  return startHeist(userId, { levelId: room.levelId, username, guildId, practice: true, roomId: room.id }, rng, now);
 }
 
 export function getLiveHeist(userId: string): Promise<EngineRun | null> {
