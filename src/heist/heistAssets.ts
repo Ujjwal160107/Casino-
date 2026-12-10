@@ -14,6 +14,8 @@ export const HEIST_EMOJI_ASSETS: Readonly<Record<string, string>> = {
   smoke: "heist_emoji_smoke.png",
 };
 
+/** The D-pad arrow art doubles as a guard's next-step badge. */
+export const guardNextSprite = (next: Dir) => `heist_emoji_${next}`;
 export const fortunaSprite = (facing: Dir, hasGem: boolean) => `heist_fortuna_${facing}${hasGem ? "_gem" : ""}`;
 export const FORTUNA_CAUGHT = "heist_fortuna_caught";
 export const guardSprite = (facing: Dir) => `heist_guard_${facing}`;

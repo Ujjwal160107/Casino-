@@ -104,6 +104,14 @@ function guardStep(s: HeistState, room: Room, rng: Rng): HeistState {
   return { ...s, guards };
 }
 
+/**
+ * Where each guard will be, and which way it will face, after its next step.
+ * Exact: a step only follows the already-planned `next`, so no chance is involved.
+ */
+export function previewGuards(s: HeistState, room: Room): Guard[] {
+  return guardStep(s, room, () => 0.99).guards;
+}
+
 /** Advances guards one step, then resolves contact and sight. Blindness wears off after the check. */
 function guardTurn(s: HeistState, room: Room, rng: Rng): HeistState {
   const stepped = guardStep(s, room, rng);

@@ -49,6 +49,33 @@ describe("heist view", () => {
     expect(assets).not.toContain("heist_gem");
   });
 
+  // A guard on warehouse_a's top lane, walking left onto open floor.
+  const walker = { ...base, guards: [{ pos: { x: 5, y: 1 }, facing: "left" as const, next: "left" as const }] };
+
+  it("each guard not about to turn wears an arrow badge for its next step", () => {
+    const sprites = heistFrameSpec(walker, room).sprites;
+    expect(sprites).toContainEqual({ asset: "heist_emoji_left", x: 5, y: 1, badge: true });
+  });
+
+  it("a guard about to turn shows the ? instead of an arrow", () => {
+    const sprites = heistFrameSpec({ ...base, guards: [{ ...base.guards[0], next: "up" }] }, room).sprites;
+    expect(sprites.filter((s) => s.badge).map((s) => s.asset)).toEqual(["heist_guard_alert"]);
+  });
+
+  it("tints the guard's next cone more faintly than its current cone", () => {
+    const tints = heistFrameSpec(walker, room).tints;
+    const now = tints.filter((t) => t.color.includes("0.22"));
+    const next = tints.filter((t) => t.color.includes("0.1)"));
+    expect(now.length).toBeGreaterThan(0);
+    // The guard steps to (4,1), so its next cone reaches (2,1): beyond today's.
+    expect(next).toContainEqual(expect.objectContaining({ x: 2, y: 1 }));
+    for (const t of next) expect(now.some((n) => n.x === t.x && n.y === t.y)).toBe(false);
+  });
+
+  it("no cones at all, current or next, while smoke blinds the guards", () => {
+    expect(heistFrameSpec({ ...base, blindTurns: 2 }, room).tints).toHaveLength(0);
+  });
+
   it("draws faint grid lines so cells are easy to read", () => {
     expect(heistFrameSpec(base, room).grid).toMatch(/^rgba\(/);
   });
