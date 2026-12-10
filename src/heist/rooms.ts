@@ -1,19 +1,25 @@
 import type { Cell, Room } from "./types";
 
+/** `cone` is how far guards see. The high tier is the small, forgiving map. */
 export const HEIST_TIERS = {
-  high: { width: 9, height: 7, guards: 2 },
-  elite: { width: 11, height: 8, guards: 3 },
-  legendary: { width: 13, height: 9, guards: 4 },
+  high: { width: 7, height: 5, guards: 1, cone: 2 },
+  elite: { width: 11, height: 8, guards: 3, cone: 3 },
+  legendary: { width: 13, height: 9, guards: 4, cone: 3 },
 } as const;
 
 export type HeistTier = keyof typeof HEIST_TIERS;
 
+const CRIME_TIER: Record<string, HeistTier> = {
+  bait_warehouse_heist: "high",
+  eclipse_night_rob: "elite",
+  bank_vault_heist: "legendary",
+};
+
 /** Crimes whose text stages the heist replaces. */
-export const HEIST_CRIMES: ReadonlySet<string> = new Set([
-  "bait_warehouse_heist",
-  "eclipse_night_rob",
-  "bank_vault_heist",
-]);
+export const HEIST_CRIMES: ReadonlySet<string> = new Set(Object.keys(CRIME_TIER));
+
+/** Guards see this far in rooms of a crime with no tier (test rooms). */
+const DEFAULT_CONE = 3;
 
 /**
  * Crimes open to everyone. Empty until the owner approves the final art;
@@ -33,27 +39,25 @@ export function parseRoom(id: string, crimeKey: string, par: number, ascii: stri
       return cell;
     }),
   );
-  return { id, crimeKey, width: cells[0].length, height: cells.length, cells, par, background: `heist_bg_${id}` };
+  const tier = CRIME_TIER[crimeKey];
+  const cone = tier ? HEIST_TIERS[tier].cone : DEFAULT_CONE;
+  return { id, crimeKey, width: cells[0].length, height: cells.length, cells, par, background: `heist_bg_${id}`, cone };
 }
 
 export const HEIST_ROOMS: readonly Room[] = [
-  parseRoom("warehouse_a", "bait_warehouse_heist", 18, [
-    "#########",
-    "S..c....#",
-    "S.##..c.#",
-    "S...#...E",
-    "S.c...#.#",
-    "S....c..#",
-    "#########",
+  parseRoom("warehouse_a", "bait_warehouse_heist", 12, [
+    "#######",
+    "S..c..#",
+    "S.#...E",
+    "S...c.#",
+    "#######",
   ]),
-  parseRoom("warehouse_b", "bait_warehouse_heist", 18, [
-    "#########",
-    "S...#...#",
-    "S.c.#.c.E",
-    "S.......#",
-    "S.#c..#.#",
-    "S...#..c#",
-    "#########",
+  parseRoom("warehouse_b", "bait_warehouse_heist", 12, [
+    "#######",
+    "S.c...#",
+    "S...#.E",
+    "S..c..#",
+    "#######",
   ]),
   parseRoom("estate_a", "eclipse_night_rob", 22, [
     "###########",

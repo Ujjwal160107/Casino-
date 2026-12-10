@@ -13,6 +13,8 @@ export interface Room {
   par: number;
   /** Asset name of the room's background art. */
   background: string;
+  /** How many cells ahead a guard sees in this room. */
+  cone: number;
 }
 
 export interface Guard {
@@ -40,4 +42,10 @@ export interface HeistState {
   activeMs: number;
   lastEventAt: number;
   outcome: HeistOutcome;
+  /** The second chance is used: the next sighting is a catch. Unset on runs from before it existed. */
+  warned?: boolean;
+  /** Turn the warning came on; sightings later in that same turn are forgiven. */
+  warnTurn?: number;
+  /** The turn right after the player's last move. A button drawn before it is a double click. */
+  pressTurn?: number;
 }

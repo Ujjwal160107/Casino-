@@ -45,7 +45,7 @@ async function practiceNearExit(heist: Partial<HeistState>): Promise<CrimeRun> {
   await run(["warehouse_a"]);
   const r = (await getCrimeRun(dev))!;
   disarmIdleClock(r.runId);
-  await put(r, { fortuna: { x: 7, y: 3 }, moves: 3, guards: [{ pos: { x: 7, y: 1 }, facing: "up", next: "up" }], gem: null, ...heist });
+  await put(r, { fortuna: { x: 5, y: 2 }, moves: 3, guards: [{ pos: { x: 1, y: 1 }, facing: "up", next: "up" }], gem: null, ...heist });
   return r;
 }
 
@@ -111,8 +111,8 @@ describe("!heisttest (developer practice heist)", () => {
   });
 
   it("a practice catch fines nothing", async () => {
-    const r = await practiceNearExit({ guards: [{ pos: { x: 6, y: 1 }, facing: "down", next: "down" }] });
-    // Step left into the guard's cone at (6,3).
+    const r = await practiceNearExit({ warned: true, guards: [{ pos: { x: 4, y: 1 }, facing: "down", next: "down" }] });
+    // Second chance already used; step left into the guard's cone at (4,2).
     const i = fakeButton(`crime:hz:${dev}:${r.runId}:0:left`, dev);
     await handleCrimeInteraction(i);
     expect(resolved.failure).not.toHaveBeenCalled();

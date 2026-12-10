@@ -7,7 +7,6 @@ export const IDLE_STEP_MS = 5_000;
 export const ALARM_MS = 180_000;
 /** A gap between events longer than this means the bot was down; it is not counted. */
 export const MAX_GAP_MS = 10_000;
-export const CONE_LENGTH = 3;
 export const SMOKE_TURNS = 2;
 export const SPEED_BONUS = 1.25;
 /** Chance per step that a guard plans a turn it wasn't forced into. */
@@ -53,7 +52,7 @@ export function visibleCells(guard: Guard, room: Room): Pos[] {
   const fwd = DELTA[guard.facing];
   const side = { x: fwd.y, y: fwd.x };
   const out: Pos[] = [];
-  for (let d = 1; d <= CONE_LENGTH; d++) {
+  for (let d = 1; d <= room.cone; d++) {
     const w = d === 1 ? 0 : 1;
     for (let off = -w; off <= w; off++) {
       const p = add(add(guard.pos, fwd, d), side, off);
@@ -72,6 +71,17 @@ function spotted(s: HeistState, room: Room): boolean {
 }
 
 const touched = (s: HeistState) => s.guards.some((g) => same(g.pos, s.fortuna));
+
+/**
+ * The second chance: the first sighting is a warning, and the rest of that
+ * turn is forgiven so the player always gets one move to break line of sight.
+ * Any later sighting is a catch. Walking into a guard is never forgiven.
+ */
+function resolveSight(s: HeistState, room: Room): HeistState {
+  if (!spotted(s, room) || s.warnTurn === s.turn) return s;
+  if (!s.warned) return { ...s, warned: true, warnTurn: s.turn };
+  return { ...s, outcome: "caught" };
+}
 
 /** Plans the next direction. A guard facing a blocked cell must plan a turn, so a "?" always precedes it. */
 function planNext(g: Guard, room: Room, guards: readonly Guard[], rng: Rng): Dir {
@@ -96,14 +106,9 @@ function guardStep(s: HeistState, room: Room, rng: Rng): HeistState {
 
 /** Advances guards one step, then resolves contact and sight. Blindness wears off after the check. */
 function guardTurn(s: HeistState, room: Room, rng: Rng): HeistState {
-  const n = guardStep(s, room, rng);
-  const caught = touched(n) || spotted(n, room);
-  return {
-    ...n,
-    turn: n.turn + 1,
-    blindTurns: Math.max(0, n.blindTurns - 1),
-    outcome: caught ? "caught" : n.outcome,
-  };
+  const stepped = guardStep(s, room, rng);
+  const n = touched(stepped) ? { ...stepped, outcome: "caught" as const } : resolveSight(stepped, room);
+  return { ...n, turn: n.turn + 1, blindTurns: Math.max(0, n.blindTurns - 1) };
 }
 
 /** Active time at `now`. A gap over MAX_GAP_MS means the bot was down, so it adds nothing. */
@@ -179,7 +184,8 @@ export function applyMove(state: HeistState, room: Room, action: Dir | "smoke", 
   if (touched(s)) return { ...s, outcome: "caught" };
   if (s.gem && same(s.gem, target)) s = { ...s, gem: null, hasGem: true };
   if (cell === "exit") return { ...s, outcome: s.hasGem ? "escaped" : "escaped_empty" };
-  if (spotted(s, room)) return { ...s, outcome: "caught" };
+  s = resolveSight(s, room);
+  if (s.outcome !== "playing") return s;
 
   return guardTurn(s, room, rng);
 }

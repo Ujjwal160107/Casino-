@@ -20,6 +20,8 @@ import type { HeistOutcome, HeistState, Room } from "./types";
 
 const CELL_PX = 64;
 const CONE_TINT = "rgba(255, 214, 90, 0.22)";
+const SPOTTED_TINT = "rgba(235, 64, 52, 0.45)";
+const GRID = "rgba(255, 255, 255, 0.14)";
 const FRAME_FILE = "heist.png";
 const HEIST_FLAGS = MessageFlags.IsComponentsV2;
 
@@ -49,6 +51,9 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
   const tints = state.blindTurns > 0
     ? []
     : state.guards.flatMap((g) => visibleCells(g, room).map((p) => ({ ...p, color: CONE_TINT })));
+  // The warning came last turn: this is the move that has to break line of sight.
+  const justSpotted = state.warnTurn !== undefined && state.warnTurn === state.turn - 1;
+  if (justSpotted) tints.push({ ...state.fortuna, color: SPOTTED_TINT });
 
   return {
     background: room.background,
@@ -57,7 +62,14 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     cellPx: CELL_PX,
     tints,
     sprites,
-    hud: `Moves ${state.moves}/${room.par} · Time left ${clock(ALARM_MS - state.activeMs)} · Smoke ${state.smokeLeft > 0 ? "ready" : "used"}`,
+    grid: GRID,
+    hud: [
+      ...(justSpotted ? ["Spotted! Get out of sight"] : []),
+      `Moves ${state.moves}/${room.par}`,
+      `Time left ${clock(ALARM_MS - state.activeMs)}`,
+      `Smoke ${state.smokeLeft > 0 ? "ready" : "used"}`,
+      `Second chance ${state.warned ? "used" : "ready"}`,
+    ].join(" · "),
   };
 }
 

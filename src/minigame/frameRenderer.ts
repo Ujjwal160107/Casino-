@@ -15,6 +15,8 @@ export interface FrameSpec {
   tints: FrameTint[];
   sprites: FrameSprite[];
   hud: string;
+  /** Colour of 1px lines between cells, drawn under the sprites. Omit for no grid. */
+  grid?: string;
 }
 
 const HUD_PX = 28;
@@ -57,6 +59,12 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   for (const t of spec.tints) {
     ctx.fillStyle = t.color;
     ctx.fillRect(t.x * spec.cellPx, t.y * spec.cellPx, spec.cellPx, spec.cellPx);
+  }
+
+  if (spec.grid) {
+    ctx.fillStyle = spec.grid;
+    for (let c = 1; c < spec.cols; c++) ctx.fillRect(c * spec.cellPx, 0, 1, h);
+    for (let r = 1; r < spec.rows; r++) ctx.fillRect(0, r * spec.cellPx, w, 1);
   }
 
   for (const s of spec.sprites) {

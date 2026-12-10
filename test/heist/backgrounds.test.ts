@@ -20,8 +20,8 @@ describe("heist room backgrounds", () => {
     const ctx = c.getContext("2d");
     ctx.drawImage(img, 0, 0);
     const at = (x: number, y: number) => [...ctx.getImageData(x * BG_CELL_PX + 32, y * BG_CELL_PX + 32, 1, 1).data].join();
-    // (0,0) is a wall corner, (1,1) floor, (3,2) an inner wall.
-    expect(at(0, 0)).toBe(at(3, 2));
+    // (0,0) is a wall corner, (1,1) floor, (2,2) an inner wall.
+    expect(at(0, 0)).toBe(at(2, 2));
     expect(at(1, 1)).not.toBe(at(0, 0));
   });
 });

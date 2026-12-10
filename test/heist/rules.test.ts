@@ -37,6 +37,7 @@ function state(room: Room, over: Partial<HeistState>): HeistState {
     activeMs: 0,
     lastEventAt: NOW,
     outcome: "playing",
+    warned: true,
     ...over,
   };
 }
@@ -51,6 +52,69 @@ function mulberry32(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe("second chance", () => {
+  const fresh = (over: Partial<HeistState>) => state(OPEN, { warned: false, ...over });
+
+  it("the first sighting warns instead of catching", () => {
+    const n = applyMove(fresh({ guards: [guard(4, 2, "left")] }), OPEN, "right", keepGoing, NOW);
+    expect(n.outcome).toBe("playing");
+    expect(n.warned).toBe(true);
+    expect(n.warnTurn).toBe(0);
+  });
+
+  it("the guard's step in the same turn does not use up the grace", () => {
+    // Spotted after the move, and the guard still sees her after its own step.
+    const n = applyMove(fresh({ guards: [guard(5, 2, "left")] }), OPEN, "right", keepGoing, NOW);
+    expect(n.outcome).toBe("playing");
+  });
+
+  it("still in sight after the next move is caught", () => {
+    const warned = applyMove(fresh({ guards: [guard(5, 2, "left")] }), OPEN, "right", keepGoing, NOW);
+    expect(applyMove(warned, OPEN, "right", keepGoing, NOW).outcome).toBe("caught");
+  });
+
+  it("breaking line of sight after the warning keeps playing", () => {
+    const room = parseRoom("t_hide", "test", 20, [
+      "#########",
+      "S.c.....#",
+      "S.......E",
+      "S.......#",
+      "#########",
+    ]);
+    const warned = applyMove(state(room, { warned: false, fortuna: { x: 1, y: 2 }, guards: [guard(4, 2, "left")] }), room, "right", keepGoing, NOW);
+    expect(warned.outcome).toBe("playing");
+    const hidden = applyMove(warned, room, "up", keepGoing, NOW);
+    expect(hidden.outcome).toBe("playing");
+  });
+
+  it("a second sighting later is caught at once", () => {
+    const s = fresh({ warned: true, warnTurn: 0, turn: 5, guards: [guard(4, 2, "left")] });
+    expect(applyMove(s, OPEN, "right", keepGoing, NOW).outcome).toBe("caught");
+  });
+
+  it("walking into a guard is caught even with the second chance unused", () => {
+    const s = fresh({ fortuna: { x: 1, y: 2 }, guards: [guard(2, 2, "up")] });
+    expect(applyMove(s, OPEN, "right", keepGoing, NOW).outcome).toBe("caught");
+  });
+
+  it("an older run without the field gets its second chance", () => {
+    const { warned: _w, ...legacy } = fresh({ guards: [guard(4, 2, "left")] });
+    expect(applyMove(legacy as HeistState, OPEN, "right", keepGoing, NOW).outcome).toBe("playing");
+  });
+});
+
+describe("cone length", () => {
+  it("Bait Warehouse guards see 2 cells; Eclipse and Vault guards see 3", () => {
+    const far = (key: string) => {
+      const room = parseRoom("t_cone", key, 20, ["#########", "S.......#", "S.......E", "S.......#", "#########"]);
+      return Math.max(...visibleCells(guard(6, 2, "left"), room).map((p) => 6 - p.x));
+    };
+    expect(far("bait_warehouse_heist")).toBe(2);
+    expect(far("eclipse_night_rob")).toBe(3);
+    expect(far("bank_vault_heist")).toBe(3);
+  });
+});
 
 describe("heist rules", () => {
   it("walking into a wall is a no-op: same reference, turn and moves unchanged", () => {

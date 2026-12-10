@@ -28,9 +28,9 @@ async function freshRun(): Promise<CrimeRun> {
   const run = await startHeistRun(id, "bait_warehouse_heist", "g1", undefined, keepGoing, NOW);
   return put(run, {
     roomId: "warehouse_a",
-    fortuna: { x: 0, y: 3 },
-    guards: [{ pos: { x: 7, y: 1 }, facing: "up", next: "up" }],
-    gem: { x: 5, y: 5 },
+    fortuna: { x: 0, y: 2 },
+    guards: [{ pos: { x: 5, y: 3 }, facing: "up", next: "up" }],
+    gem: { x: 3, y: 3 },
   });
 }
 
@@ -79,7 +79,7 @@ describe("heist run service", () => {
   });
 
   it("an ending press deletes the run", async () => {
-    const run = await put(await freshRun(), { fortuna: { x: 7, y: 3 } });
+    const run = await put(await freshRun(), { fortuna: { x: 5, y: 2 }, guards: [{ pos: { x: 1, y: 1 }, facing: "up", next: "up" }] });
     const r = await pressHeist(id, run.runId, 0, "right", keepGoing, NOW);
     expect(r.kind).toBe("ended");
     if (r.kind === "ended") expect(r.run.heist?.outcome).toBe("escaped_empty");

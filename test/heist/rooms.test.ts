@@ -39,6 +39,10 @@ describe("heist rooms", () => {
     for (const k of KEYS) expect(roomsForCrime(k).length).toBeGreaterThanOrEqual(2);
   });
 
+  it("Bait Warehouse is the small easy map: 7x5 with 1 guard", () => {
+    expect(HEIST_TIERS.high).toMatchObject({ width: 7, height: 5, guards: 1, cone: 2 });
+  });
+
   it("room size matches its tier", () => {
     for (const k of KEYS) {
       const tier = getCrimeByKey(k)!.tier as keyof typeof HEIST_TIERS;

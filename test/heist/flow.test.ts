@@ -52,8 +52,8 @@ async function put(run: CrimeRun, heist: Partial<HeistState>): Promise<CrimeRun>
 async function nearExit(heist: Partial<HeistState>): Promise<CrimeRun> {
   const run = await startHeistRun(tester, KEY, "g1");
   return put(run, {
-    roomId: "warehouse_a", fortuna: { x: 7, y: 3 }, moves: 3,
-    guards: [{ pos: { x: 7, y: 1 }, facing: "up", next: "up" }], gem: null, ...heist,
+    roomId: "warehouse_a", fortuna: { x: 5, y: 2 }, moves: 3,
+    guards: [{ pos: { x: 1, y: 1 }, facing: "up", next: "up" }], gem: null, ...heist,
   });
 }
 
@@ -125,8 +125,8 @@ describe("heist in the crime flow", () => {
   });
 
   it("being caught settles the crime as a failure", async () => {
-    const run = await nearExit({ guards: [{ pos: { x: 6, y: 1 }, facing: "down", next: "down" }], fortuna: { x: 7, y: 3 } });
-    // Step left into the guard's cone at (6,3).
+    const run = await nearExit({ warned: true, guards: [{ pos: { x: 4, y: 1 }, facing: "down", next: "down" }] });
+    // Second chance already used; step left into the guard's cone at (4,2).
     const i = fakeButton(`crime:hz:${tester}:${run.runId}:0:left`, { userId: tester });
     await handleCrimeInteraction(i);
     expect(resolved.failure).toHaveBeenCalledTimes(1);

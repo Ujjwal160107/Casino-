@@ -49,8 +49,19 @@ describe("heist view", () => {
     expect(assets).not.toContain("heist_gem");
   });
 
+  it("draws faint grid lines so cells are easy to read", () => {
+    expect(heistFrameSpec(base, room).grid).toMatch(/^rgba\(/);
+  });
+
+  it("a fresh warning shows in the HUD and tints Fortuna's cell red", () => {
+    const spec = heistFrameSpec({ ...base, warned: true, warnTurn: 2 }, room);
+    expect(spec.hud).toContain("Spotted");
+    expect(spec.tints).toContainEqual(expect.objectContaining({ x: 0, y: 3, color: expect.stringContaining("235, 64, 52") }));
+    expect(heistFrameSpec({ ...base, warned: true, warnTurn: 0 }, room).hud).not.toContain("Spotted");
+  });
+
   it("HUD shows moves, par, time left and smoke", () => {
-    expect(heistFrameSpec(base, room).hud).toBe("Moves 4/18 · Time left 2:30 · Smoke ready");
+    expect(heistFrameSpec(base, room).hud).toBe(`Moves 4/${room.par} · Time left 2:30 · Smoke ready · Second chance ready`);
     expect(heistFrameSpec({ ...base, smokeLeft: 0 }, room).hud).toContain("Smoke used");
   });
 
