@@ -7,6 +7,8 @@ import { findAsset } from "../utils/assetPaths";
 /** A badge draws at BADGE_SIZE of the cell in its top-right corner, over whatever fills the cell. */
 export interface FrameSprite { asset: string; x: number; y: number; alpha?: number; badge?: boolean }
 export interface FrameTint { x: number; y: number; color: string }
+/** Short text (a number, a letter) drawn in a small box in a cell's top-left corner. */
+export interface FrameLabel { x: number; y: number; text: string }
 export interface FrameSpec {
   background: string;
   cols: number;
@@ -17,6 +19,7 @@ export interface FrameSpec {
   hud: string;
   /** Colour of 1px lines between cells, drawn under the sprites. Omit for no grid. */
   grid?: string;
+  labels?: FrameLabel[];
 }
 
 const HUD_PX = 28;
@@ -96,6 +99,16 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
     if (img) ctx.drawImage(img, x, y, size, size);
     else placeholder(ctx, s.asset.replace(/^heist_/, ""), x, y, size, size);
     ctx.globalAlpha = 1;
+  }
+
+  const labelPx = Math.round(spec.cellPx * 0.4);
+  ctx.font = `bold ${Math.round(labelPx * 0.8)}px sans-serif`;
+  for (const l of spec.labels ?? []) {
+    const x = l.x * spec.cellPx + 2, y = l.y * spec.cellPx + 2;
+    ctx.fillStyle = "rgba(10, 10, 14, 0.85)";
+    ctx.fillRect(x, y, labelPx, labelPx);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(l.text, x + labelPx * 0.25, y + labelPx * 0.8);
   }
 
   ctx.fillStyle = "#14161c";

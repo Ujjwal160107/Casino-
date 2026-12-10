@@ -35,3 +35,11 @@ describe("frame HUD", () => {
     expect(wide.height).toBe(9 * 64 + 28);
   });
 });
+
+describe("frame labels", () => {
+  it("draws a small label in a cell's corner", async () => {
+    const plain = await pixel(await renderFrame(spec), 2, 2);
+    const labelled = await pixel(await renderFrame({ ...spec, labels: [{ x: 0, y: 0, text: "3" }] }), 2, 2);
+    expect(labelled).not.toEqual(plain);
+  });
+});

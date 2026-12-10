@@ -1,4 +1,4 @@
-import type { Cell, Room } from "./types";
+import type { Camera, Cell, Dir, LaserGate, Pos, Room } from "./types";
 import { DIFFICULTIES, LEGACY_CRIME_LEVEL, getLevel } from "./levels";
 
 /** Crimes whose text stages the heist replaces (until the old crime board is removed). */
@@ -13,11 +13,22 @@ const DEFAULT_CONE = 3;
  */
 export const HEIST_LIVE_CRIMES: ReadonlySet<string> = new Set<string>();
 
-const GLYPH: Record<string, Cell> = { "#": "wall", ".": "floor", c: "cover", S: "start", E: "exit" };
+const GLYPH: Record<string, Cell> = {
+  "#": "wall", ".": "floor", c: "cover", S: "start", E: "exit",
+  K: "wall", "-": "floor", "|": "floor",
+};
 
-// # wall · . floor · c cover · S start (left edge) · E exit (right edge).
+export interface RoomObstacles {
+  /** One per K, in reading order. */
+  cameras?: { facings: Dir[]; phase?: number }[];
+  /** One per beam run (a line of - or |), in reading order of its first cell. */
+  lasers?: { on: number; off: number; phase?: number }[];
+}
+
+// # wall · . floor · c cover · S start (left edge) · E exit (right edge)
+// K camera (on a wall) · - and | laser beam cells (a run ends at two walls, its emitters).
 // Each background is drawn to match its layout exactly.
-export function parseRoom(id: string, levelId: number, par: number, ascii: string[]): Room {
+export function parseRoom(id: string, levelId: number, par: number, ascii: string[], obstacles: RoomObstacles = {}): Room {
   const cells = ascii.map((line) =>
     [...line].map((ch) => {
       const cell = GLYPH[ch];
@@ -25,9 +36,36 @@ export function parseRoom(id: string, levelId: number, par: number, ascii: strin
       return cell;
     }),
   );
+  const at = (x: number, y: number) => ascii[y]?.[x];
+
+  const cameraSpots: Pos[] = [];
+  ascii.forEach((line, y) => [...line].forEach((ch, x) => { if (ch === "K") cameraSpots.push({ x, y }); }));
+  const cameraDefs = obstacles.cameras ?? [];
+  if (cameraDefs.length !== cameraSpots.length) throw new Error(`Heist room ${id}: ${cameraSpots.length} cameras drawn, ${cameraDefs.length} defined`);
+  const cameras: Camera[] = cameraSpots.map((pos, i) => ({ pos, facings: cameraDefs[i].facings, phase: cameraDefs[i].phase ?? 0 }));
+
+  const runs: { cells: Pos[]; emitters: [Pos, Pos] }[] = [];
+  ascii.forEach((line, y) => [...line].forEach((ch, x) => {
+    const horizontal = ch === "-" && at(x - 1, y) !== "-";
+    const vertical = ch === "|" && at(x, y - 1) !== "|";
+    if (!horizontal && !vertical) return;
+    const [dx, dy] = horizontal ? [1, 0] : [0, 1];
+    const run: Pos[] = [];
+    for (let k = 0; at(x + dx * k, y + dy * k) === ch; k++) run.push({ x: x + dx * k, y: y + dy * k });
+    const before = { x: x - dx, y: y - dy };
+    const after = { x: x + dx * run.length, y: y + dy * run.length };
+    for (const e of [before, after]) {
+      if (cells[e.y]?.[e.x] !== "wall") throw new Error(`Heist room ${id}: laser at ${x},${y} must end at walls`);
+    }
+    runs.push({ cells: run, emitters: [before, after] });
+  }));
+  const laserDefs = obstacles.lasers ?? [];
+  if (laserDefs.length !== runs.length) throw new Error(`Heist room ${id}: ${runs.length} lasers drawn, ${laserDefs.length} defined`);
+  const lasers: LaserGate[] = runs.map((r, i) => ({ ...r, on: laserDefs[i].on, off: laserDefs[i].off, phase: laserDefs[i].phase ?? 0 }));
+
   const level = getLevel(levelId);
   const cone = level ? DIFFICULTIES[level.difficulty].cone : DEFAULT_CONE;
-  return { id, levelId, width: cells[0].length, height: cells.length, cells, par, background: `heist_bg_${id}`, cone };
+  return { id, levelId, width: cells[0].length, height: cells.length, cells, par, background: `heist_bg_${id}`, cone, cameras, lasers };
 }
 
 export const HEIST_ROOMS: readonly Room[] = [

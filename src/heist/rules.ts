@@ -1,4 +1,4 @@
-import type { Dir, Guard, HeistState, Pos, Room } from "./types";
+import type { Camera, Dir, Guard, HeistState, LaserGate, Pos, Room } from "./types";
 import { activeMsAt } from "../minigame/engine/activeClock";
 
 export { activeMsAt, MAX_GAP_MS } from "../minigame/engine/activeClock";
@@ -66,9 +66,38 @@ export function visibleCells(guard: Guard, room: Room): Pos[] {
   return out;
 }
 
-function spotted(s: HeistState, room: Room): boolean {
+export function cameraFacing(cam: Camera, turn: number): Dir {
+  return cam.facings[(cam.phase + turn) % cam.facings.length];
+}
+
+/** A camera sees a cone like a guard's, from its wall cell. */
+export function cameraCells(cam: Camera, room: Room, turn: number): Pos[] {
+  const facing = cameraFacing(cam, turn);
+  return visibleCells({ pos: cam.pos, facing, next: facing }, room);
+}
+
+export function laserLit(gate: LaserGate, turn: number): boolean {
+  return (gate.phase + turn) % (gate.on + gate.off) < gate.on;
+}
+
+/** Turns until the gate next switches on or off. */
+export function turnsUntilSwitch(gate: LaserGate, turn: number): number {
+  const t = (gate.phase + turn) % (gate.on + gate.off);
+  return t < gate.on ? gate.on - t : gate.on + gate.off - t;
+}
+
+/** Cells lit by a beam on `turn`. */
+export function litBeamCells(room: Room, turn: number): Pos[] {
+  return room.lasers.filter((g) => laserLit(g, turn)).flatMap((g) => g.cells);
+}
+
+const onLitBeam = (s: HeistState, room: Room, turn: number) => litBeamCells(room, turn).some((p) => same(p, s.fortuna));
+
+/** Seen by a guard, or by a camera at its facing for `turn`. Smoke blinds both; cover hides from both. */
+function spotted(s: HeistState, room: Room, turn: number): boolean {
   if (s.blindTurns > 0 || cellAt(room, s.fortuna) === "cover") return false;
-  return s.guards.some((g) => visibleCells(g, room).some((p) => same(p, s.fortuna)));
+  return s.guards.some((g) => visibleCells(g, room).some((p) => same(p, s.fortuna)))
+    || room.cameras.some((c) => cameraCells(c, room, turn).some((p) => same(p, s.fortuna)));
 }
 
 const touched = (s: HeistState) => s.guards.some((g) => same(g.pos, s.fortuna));
@@ -78,8 +107,8 @@ const touched = (s: HeistState) => s.guards.some((g) => same(g.pos, s.fortuna));
  * turn is forgiven so the player always gets one move to break line of sight.
  * Any later sighting is a catch. Walking into a guard is never forgiven.
  */
-function resolveSight(s: HeistState, room: Room): HeistState {
-  if (!spotted(s, room) || s.warnTurn === s.turn) return s;
+function resolveSight(s: HeistState, room: Room, turn: number): HeistState {
+  if (!spotted(s, room, turn) || s.warnTurn === s.turn) return s;
   if (!s.warned) return { ...s, warned: true, warnTurn: s.turn };
   return { ...s, outcome: "caught" };
 }
@@ -114,10 +143,16 @@ export function previewGuards(s: HeistState, room: Room): Guard[] {
 }
 
 /** Advances guards one step, then resolves contact and sight. Blindness wears off after the check. */
+// The world step: guards move, then cameras and lasers move on to the next
+// turn, and that new turn is checked. A laser is an alarm, not a sighting: a lit
+// beam is always a catch, second chance or not.
 function guardTurn(s: HeistState, room: Room, rng: Rng): HeistState {
   const stepped = guardStep(s, room, rng);
-  const n = touched(stepped) ? { ...stepped, outcome: "caught" as const } : resolveSight(stepped, room);
-  return { ...n, turn: n.turn + 1, blindTurns: Math.max(0, n.blindTurns - 1) };
+  const next = s.turn + 1;
+  const n = touched(stepped) || onLitBeam(stepped, room, next)
+    ? { ...stepped, outcome: "caught" as const }
+    : resolveSight(stepped, room, next);
+  return { ...n, turn: next, blindTurns: Math.max(0, n.blindTurns - 1) };
 }
 
 
@@ -148,7 +183,10 @@ export function createHeist(room: Room, guardCount: number, rng: Rng, now: numbe
   }
   for (const g of guards) g.next = planNext(g, room, guards, rng);
 
-  const gemSpots = floors.filter((p) => !guards.some((g) => same(g.pos, p)));
+  // The gem never sits on a beam or where any camera can ever look.
+  const beams = room.lasers.flatMap((g) => g.cells);
+  const watched = room.cameras.flatMap((c) => c.facings.flatMap((_, t) => cameraCells(c, room, t)));
+  const gemSpots = floors.filter((p) => !guards.some((g) => same(g.pos, p)) && !beams.some((b) => same(b, p)) && !watched.some((w) => same(w, p)));
   return {
     roomId: room.id,
     turn: 0,
@@ -188,7 +226,8 @@ export function applyMove(state: HeistState, room: Room, action: Dir | "smoke", 
   if (touched(s)) return { ...s, outcome: "caught" };
   if (s.gem && same(s.gem, target)) s = { ...s, gem: null, hasGem: true };
   if (cell === "exit") return { ...s, outcome: s.hasGem ? "escaped" : "escaped_empty" };
-  s = resolveSight(s, room);
+  if (onLitBeam(s, room, s.turn)) return { ...s, outcome: "caught" };
+  s = resolveSight(s, room, s.turn);
   if (s.outcome !== "playing") return s;
 
   return guardTurn(s, room, rng);

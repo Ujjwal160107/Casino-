@@ -1,6 +1,8 @@
 import type { FrameSpec, FrameSprite } from "../minigame/frameRenderer";
-import { ALARM_MS, previewGuards, visibleCells } from "./rules";
-import { EXIT, GEM, GUARD_ALERT, SMOKE, coverSprite, fortunaSprite, guardNextSprite, guardSprite } from "./heistAssets";
+import { ALARM_MS, cameraCells, cameraFacing, laserLit, previewGuards, turnsUntilSwitch, visibleCells } from "./rules";
+import {
+  EXIT, GEM, GUARD_ALERT, SMOKE, cameraSprite, coverSprite, fortunaSprite, guardNextSprite, guardSprite, laserEmitterSprite,
+} from "./heistAssets";
 import type { HeistState, Room } from "./types";
 
 const CELL_PX = 64;
@@ -8,6 +10,8 @@ const CONE_TINT = "rgba(255, 214, 90, 0.22)";
 const NEXT_CONE_TINT = "rgba(255, 214, 90, 0.1)";
 const SPOTTED_TINT = "rgba(235, 64, 52, 0.45)";
 const GRID = "rgba(255, 255, 255, 0.14)";
+const BEAM_TINT = "rgba(235, 40, 40, 0.55)";
+const NEXT_BEAM_TINT = "rgba(235, 40, 40, 0.2)";
 
 function clock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -20,6 +24,20 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     if (cell === "cover") sprites.push({ asset: coverSprite(room.id), x, y });
     if (cell === "exit") sprites.push({ asset: EXIT, x, y });
   }));
+  for (const cam of room.cameras) {
+    sprites.push({ asset: cameraSprite(cameraFacing(cam, state.turn)), ...cam.pos });
+    sprites.push({ asset: guardNextSprite(cameraFacing(cam, state.turn + 1)), ...cam.pos, badge: true });
+  }
+  const labels = [];
+  const beamTints = [];
+  for (const gate of room.lasers) {
+    const on = laserLit(gate, state.turn);
+    for (const e of gate.emitters) sprites.push({ asset: laserEmitterSprite(on), ...e });
+    labels.push({ ...gate.emitters[0], text: String(turnsUntilSwitch(gate, state.turn)) });
+    // Lit now, or lighting up on the next step: both are danger the player must see.
+    const color = on ? BEAM_TINT : laserLit(gate, state.turn + 1) ? NEXT_BEAM_TINT : null;
+    if (color) beamTints.push(...gate.cells.map((p) => ({ ...p, color })));
+  }
   if (state.gem) sprites.push({ asset: GEM, ...state.gem });
   for (const g of state.guards) {
     sprites.push({ asset: guardSprite(g.facing), ...g.pos });
@@ -31,12 +49,18 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
 
   // Current cones, then a fainter tint for cells the guards will see after their next step.
   const key = (p: { x: number; y: number }) => `${p.x},${p.y}`;
-  const nowCells = state.blindTurns > 0 ? [] : state.guards.flatMap((g) => visibleCells(g, room));
+  const blind = state.blindTurns > 0;
+  const nowCells = blind ? [] : [
+    ...state.guards.flatMap((g) => visibleCells(g, room)),
+    ...room.cameras.flatMap((c) => cameraCells(c, room, state.turn)),
+  ];
   const lit = new Set(nowCells.map(key));
-  const nextCells = state.blindTurns > 0
-    ? []
-    : previewGuards(state, room).flatMap((g) => visibleCells(g, room)).filter((p) => !lit.has(key(p)));
+  const nextCells = blind ? [] : [
+    ...previewGuards(state, room).flatMap((g) => visibleCells(g, room)),
+    ...room.cameras.flatMap((c) => cameraCells(c, room, state.turn + 1)),
+  ].filter((p) => !lit.has(key(p)));
   const tints = [
+    ...beamTints,
     ...nowCells.map((p) => ({ ...p, color: CONE_TINT })),
     ...[...new Map(nextCells.map((p) => [key(p), p])).values()].map((p) => ({ ...p, color: NEXT_CONE_TINT })),
   ];
@@ -51,6 +75,7 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     cellPx: CELL_PX,
     tints,
     sprites,
+    labels,
     grid: GRID,
     hud: [
       ...(justSpotted ? ["Spotted! Get out of sight"] : []),

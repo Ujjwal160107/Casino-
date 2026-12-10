@@ -2,6 +2,12 @@ export type Dir = "up" | "down" | "left" | "right";
 export type Pos = { x: number; y: number };
 export type Cell = "wall" | "floor" | "cover" | "start" | "exit";
 
+/** A wall-mounted camera. It turns to the next facing in its list every turn. */
+export interface Camera { pos: Pos; facings: Dir[]; phase: number }
+
+/** A line of beam cells between two wall emitters: lit for `on` turns, dark for `off`. */
+export interface LaserGate { cells: Pos[]; emitters: [Pos, Pos]; on: number; off: number; phase: number }
+
 export interface Room {
   id: string;
   levelId: number;
@@ -13,8 +19,10 @@ export interface Room {
   par: number;
   /** Asset name of the room's background art. */
   background: string;
-  /** How many cells ahead a guard sees in this room. */
+  /** How many cells ahead a guard (or camera) sees in this room. */
   cone: number;
+  cameras: Camera[];
+  lasers: LaserGate[];
 }
 
 export interface Guard {

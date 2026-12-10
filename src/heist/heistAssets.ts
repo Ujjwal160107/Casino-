@@ -14,7 +14,9 @@ export const HEIST_EMOJI_ASSETS: Readonly<Record<string, string>> = {
   smoke: "heist_emoji_smoke.png",
 };
 
-/** The D-pad arrow art doubles as a guard's next-step badge. */
+export const cameraSprite = (facing: Dir) => `heist_camera_${facing}`;
+export const laserEmitterSprite = (on: boolean) => `heist_laser_emitter_${on ? "on" : "off"}`;
+/** The D-pad arrow art doubles as a guard's next-step badge (and a camera's next facing). */
 export const guardNextSprite = (next: Dir) => `heist_emoji_${next}`;
 export const fortunaSprite = (facing: Dir, hasGem: boolean) => `heist_fortuna_${facing}${hasGem ? "_gem" : ""}`;
 export const FORTUNA_CAUGHT = "heist_fortuna_caught";
