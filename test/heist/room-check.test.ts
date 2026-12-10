@@ -1,9 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { validateRoom, solvableWithoutGuards } from "../../src/heist/roomCheck";
 import { parseRoom, HEIST_ROOMS } from "../../src/heist/rooms";
-import { getLevel, type HeistLevel } from "../../src/heist/levels";
+import { getLevel, HEIST_LEVELS, type HeistLevel } from "../../src/heist/levels";
+import { roomsForLevel } from "../../src/heist/rooms";
 
-const fit = (w: number, h: number): HeistLevel => ({ id: 0, name: "Test", difficulty: "hard", theme: "vault", width: w, height: h, guards: 0, pay: { min: 1, max: 2 } });
+const fit = (w: number, h: number): HeistLevel => ({ id: 0, name: "Test", difficulty: "hard", theme: "vault", width: w, height: h, guards: 0, cameras: 0, lasers: 0, pay: { min: 1, max: 2 } });
 
 const corridor = (on: number, off: number) => parseRoom("t_corr", 0, 10, [
   "#######",
@@ -52,6 +53,16 @@ describe("room checker", () => {
     for (const room of HEIST_ROOMS) {
       expect(validateRoom(room, getLevel(room.levelId)!), room.id).toEqual([]);
       expect(solvableWithoutGuards(room), room.id).toBe(true);
+    }
+  });
+
+  it("every level has exactly 2 rooms, each with the level's cameras and lasers", () => {
+    for (const level of HEIST_LEVELS) {
+      const rooms = roomsForLevel(level.id);
+      expect(rooms, level.name).toHaveLength(2);
+      for (const room of rooms) {
+        expect([room.cameras.length, room.lasers.length], room.id).toEqual([level.cameras, level.lasers]);
+      }
     }
   });
 });

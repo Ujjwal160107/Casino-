@@ -2,13 +2,12 @@ import { describe, it, expect } from "vitest";
 import { loadImage } from "canvas";
 import { composeRoomBackground, BG_CELL_PX, themeOf } from "../../src/heist/heistBackgrounds";
 import { getRoom, HEIST_ROOMS } from "../../src/heist/rooms";
+import { getLevel } from "../../src/heist/levels";
 
 describe("heist room backgrounds", () => {
   it("every room takes its level's tile theme", () => {
-    expect(HEIST_ROOMS.map((r) => [r.id, themeOf(r)])).toEqual([
-      ["warehouse_a", "warehouse"], ["warehouse_b", "warehouse"], ["estate_a", "estate"],
-      ["estate_b", "estate"], ["vault_a", "vault"], ["vault_b", "vault"],
-    ]);
+    for (const room of HEIST_ROOMS) expect(themeOf(room), room.id).toBe(getLevel(room.levelId)!.theme);
+    expect(themeOf(getRoom("vault_a")!)).toBe("vault");
   });
 
   it("is the room's size and draws walls exactly on wall cells", async () => {

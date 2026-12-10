@@ -70,6 +70,11 @@ function cycleLength(room: Room): number {
  * steps and q is checked at t + 1, exactly as the rules do.
  */
 export function solvableWithoutGuards(room: Room): boolean {
+  return stuckGemCells(room).length === 0;
+}
+
+/** Gem cells a patient player could not get to and then out from. Empty for a fair room. */
+export function stuckGemCells(room: Room): Pos[] {
   const L = cycleLength(room);
   const unsafe = Array.from({ length: L }, (_, t) => {
     const bad = new Set(room.lasers.filter((g) => laserLit(g, t)).flatMap((g) => g.cells).map(key));
@@ -104,9 +109,9 @@ export function solvableWithoutGuards(room: Room): boolean {
 
   const fromStart = reach(cellsOf(room, "start").map((p) => ({ p, t: 0 })));
   const exits = new Set(cellsOf(room, "exit").map(key));
-  return gemCandidates(room).every((gem) => {
+  return gemCandidates(room).filter((gem) => {
     const atGem = [...Array(L).keys()].filter((t) => fromStart.has(`${key(gem)}@${t}`)).map((t) => ({ p: gem, t }));
-    if (!atGem.length) return false;
-    return [...reach(atGem)].some((s) => exits.has(s.split("@")[0]));
+    if (!atGem.length) return true;
+    return ![...reach(atGem)].some((s) => exits.has(s.split("@")[0]));
   });
 }

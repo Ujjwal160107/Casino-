@@ -52,7 +52,11 @@ describe("heist levels", () => {
     }
   });
 
-  it("levels 4, 5 and 8 already have their 2 rooms", () => {
-    for (const id of [4, 5, 8]) expect(roomsForLevel(id)).toHaveLength(2);
+  it("medium levels add cameras and hard levels add lasers", () => {
+    expect(HEIST_LEVELS.map((l) => [l.id, l.cameras, l.lasers])).toEqual([
+      [1, 0, 0], [2, 0, 0], [3, 0, 0], [4, 0, 0],
+      [5, 1, 0], [6, 2, 0], [7, 2, 0],
+      [8, 2, 1], [9, 1, 3], [10, 2, 3],
+    ]);
   });
 });

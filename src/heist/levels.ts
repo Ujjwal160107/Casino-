@@ -35,25 +35,28 @@ export interface HeistLevel {
   width: number;
   height: number;
   guards: number;
+  /** Cameras and laser gates in each of the level's rooms. */
+  cameras: number;
+  lasers: number;
   pay: { min: number; max: number };
 }
 
 const level = (
   id: number, name: string, difficulty: Difficulty, theme: HeistTheme,
-  [width, height]: [number, number], guards: number, min: number, max: number,
-): HeistLevel => ({ id, name, difficulty, theme, width, height, guards, pay: { min, max } });
+  [width, height]: [number, number], [guards, cameras, lasers]: [number, number, number], min: number, max: number,
+): HeistLevel => ({ id, name, difficulty, theme, width, height, guards, cameras, lasers, pay: { min, max } });
 
 export const HEIST_LEVELS: readonly HeistLevel[] = [
-  level(1, "Corner Pawn Shop", "easy", "pawn", [7, 5], 1, 150_000, 250_000),
-  level(2, "Jewelry Boutique", "easy", "boutique", [7, 5], 1, 180_000, 300_000),
-  level(3, "Art Gallery Night", "easy", "gallery", [8, 6], 1, 220_000, 350_000),
-  level(4, "Cargo Warehouse", "easy", "warehouse", [7, 5], 1, 250_000, 400_000),
-  level(5, "Mansion Party", "medium", "estate", [11, 8], 2, 600_000, 1_000_000),
-  level(6, "Museum Exhibit", "medium", "museum", [11, 8], 2, 750_000, 1_250_000),
-  level(7, "Casino Back Room", "medium", "casino", [12, 8], 3, 900_000, 1_500_000),
-  level(8, "Bank Vault", "hard", "vault", [13, 9], 3, 2_000_000, 3_200_000),
-  level(9, "Private Train", "hard", "train", [15, 6], 3, 2_500_000, 4_000_000),
-  level(10, "Rival Tycoon's Penthouse", "hard", "penthouse", [13, 9], 4, 3_000_000, 5_000_000),
+  level(1, "Corner Pawn Shop", "easy", "pawn", [7, 5], [1, 0, 0], 150_000, 250_000),
+  level(2, "Jewelry Boutique", "easy", "boutique", [7, 5], [1, 0, 0], 180_000, 300_000),
+  level(3, "Art Gallery Night", "easy", "gallery", [8, 6], [1, 0, 0], 220_000, 350_000),
+  level(4, "Cargo Warehouse", "easy", "warehouse", [7, 5], [1, 0, 0], 250_000, 400_000),
+  level(5, "Mansion Party", "medium", "estate", [11, 8], [2, 1, 0], 600_000, 1_000_000),
+  level(6, "Museum Exhibit", "medium", "museum", [11, 8], [2, 2, 0], 750_000, 1_250_000),
+  level(7, "Casino Back Room", "medium", "casino", [12, 8], [3, 2, 0], 900_000, 1_500_000),
+  level(8, "Bank Vault", "hard", "vault", [13, 9], [3, 2, 1], 2_000_000, 3_200_000),
+  level(9, "Private Train", "hard", "train", [15, 6], [3, 1, 3], 2_500_000, 4_000_000),
+  level(10, "Rival Tycoon's Penthouse", "hard", "penthouse", [13, 9], [4, 2, 3], 3_000_000, 5_000_000),
 ];
 
 export function getLevel(id: number): HeistLevel | undefined {
