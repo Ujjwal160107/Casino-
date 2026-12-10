@@ -234,6 +234,11 @@ client.on("interactionCreate", async (interaction: Interaction) => {
       return await handleAskInteraction(interaction);
     }
 
+    if (id.startsWith("game:")) {
+      const { handleGameInteraction } = require("./minigame/engine/router");
+      return await handleGameInteraction(interaction);
+    }
+
     if (id.startsWith("crime:")) {
       const { handleCrimeInteraction } = require("./handlers/crimeInteractionHandler");
       return await handleCrimeInteraction(interaction);
