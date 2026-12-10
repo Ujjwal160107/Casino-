@@ -17,34 +17,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # --- what actually changed? ----------------------------------------------
+  changes:
     runs-on: ubuntu-24.04
-    environment: production
-
-    services:
-      # test/anticheat/* exercises the atomicClaim race fixes against a real
-      # Redis. Without one they fail on connect, not on logic.
-      redis:
-        image: redis:7-alpine
-        ports: ["6379:6379"]
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
-
+    outputs:
+      bot: ${{ steps.changed.outputs.bot }}
+      prisma: ${{ steps.changed.outputs.prisma }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # Heroku refuses pushes from a shallow clone
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      # --- what actually changed? --------------------------------------------
+          fetch-depth: 2
 
       - name: Detect changes
         id: changed
@@ -64,41 +46,93 @@ jobs:
             && echo "prisma=true" >> "$GITHUB_OUTPUT" \
             || echo "prisma=false" >> "$GITHUB_OUTPUT"
 
-      # --- build -------------------------------------------------------------
-
-      - name: Install (bot)
-        run: npm ci
-
+  # --- build -----------------------------------------------------------------
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
       - name: Typecheck
         run: npm run typecheck
-
       - name: Validate slash commands
         # A spec that names a command the router doesn't handle registers fine
         # and then answers "Unknown Command" in production. Catch it here.
         run: npm run validate:slash
 
-      - name: Test
-        # The suite covers bot code only. A dashboard-only push cannot affect
-        # it, and it is the slowest step here at ~100s.
-        if: steps.changed.outputs.bot == 'true'
+  test:
+    # The suite runs one file at a time (the files share one Redis and Mongo),
+    # which made it ~6 of a ~9 minute deploy. Each shard is its own machine
+    # with its own Redis and Mongo, so shards cannot interfere.
+    needs: changes
+    if: needs.changes.outputs.bot == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      # test/anticheat/* exercises the atomicClaim race fixes against a real
+      # Redis. Without one they fail on connect, not on logic.
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Test (shard ${{ matrix.shard }}/4)
         env:
           # test/setupEnv.ts wants TEST_REDIS_URL specifically, and copies it into
           # REDIS_URL itself — setting REDIS_URL here does nothing. db 15 matches
           # the convention in .env.test.example.
           # Mongo needs no variable: test/globalSetup.ts starts a memory-server
           # replica set from the Linux mongod that mongodb-memory-server's own
-          # postinstall fetched during `npm ci`. MONGOMS_SYSTEM_BINARY is only
-          # needed on Windows, where that download is unreliable.
+          # postinstall fetched during `npm ci`.
           TEST_REDIS_URL: redis://127.0.0.1:6379/15
-        run: npm test
+        run: npm test -- --shard=${{ matrix.shard }}/4
 
-      # --- database ----------------------------------------------------------
+  # --- ship ------------------------------------------------------------------
+  deploy:
+    needs: [changes, check, test]
+    # `test` is skipped on a dashboard-only push; that must not block the deploy.
+    if: >-
+      always() &&
+      needs.check.result == 'success' &&
+      (needs.test.result == 'success' || needs.test.result == 'skipped')
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Heroku refuses pushes from a shallow clone
+
+      - uses: actions/setup-node@v4
+        if: needs.changes.outputs.prisma == 'true' || inputs.run_schema
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
 
       - name: Push schema and seed catalogs
-        if: steps.changed.outputs.prisma == 'true' || inputs.run_schema
+        if: needs.changes.outputs.prisma == 'true' || inputs.run_schema
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          npm ci
           # No --accept-data-loss. A change that would drop production data has
           # to fail here and be done deliberately, not slip through as a side
           # effect of merging to main.
@@ -107,8 +141,6 @@ jobs:
           # Idempotent cleanup for players who owned several zoos before the
           # single-slot upgrade ladder. A no-op once none remain.
           npx ts-node src/scripts/collapseMultiZoos.ts
-
-      # --- ship --------------------------------------------------------------
 
       - name: Deploy to Heroku
         # Heroku builds bot and dashboard itself (heroku-postbuild) and
