@@ -1,2 +1,3 @@
 // Every work game. Imported once at boot from the engine catalog.
 import "./penalty/game";
+import "./whack/game";
