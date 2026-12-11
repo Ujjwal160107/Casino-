@@ -5,7 +5,10 @@ import { Mascot, getEmoteUrl } from "../config/branding";
 import prisma from "../utils/prisma";
 import { logToChannel } from "../utils/discordLogger";
 import { recordShiftOutcome } from "../services/shiftOutcomeService";
-import { settleWorkShift } from "../services/workShiftSettlement";
+import { settleWorkShift, type ShiftSnapshot } from "../services/workShiftSettlement";
+import { getLiveShift, settleExpiredShift, startWorkGame } from "../minigame/workHost";
+import { showGame } from "../minigame/engine/runner";
+import { interactionScreen } from "../minigame/engine/screens";
 import { buildShiftResultContainer, logShiftSettlement } from "../commands/life/workShiftView";
 import { applyRelaxOption, getRelaxSnapshot } from "../services/relaxService";
 import { buildRelaxDashboard } from "../commands/life/relax";
@@ -690,6 +693,17 @@ async function handleButton(interaction: ButtonInteraction) {
             return safeFollowUp(interaction, { content: "Invalid job.", flags: MessageFlags.Ephemeral });
         }
 
+        // A shift game is already running: settle it as failed if the player
+        // walked away past its time limit, otherwise put it back on screen.
+        const shiftScreen = interactionScreen(interaction);
+        const abandonedCard = await settleExpiredShift(user.id, shiftScreen);
+        if (abandonedCard) {
+            await safeFollowUp(interaction, abandonedCard as never);
+        } else {
+            const liveShift = await getLiveShift(user.id);
+            if (liveShift) return showGame(liveShift, shiftScreen);
+        }
+
         // Gear check — required equipment must be owned and not broken before shift proceeds
         const gearKey = getRequiredGearKey(job.sector);
         let gearInvRow: { id: string; amount: number; meta: any } | null = null;
@@ -851,6 +865,33 @@ async function handleButton(interaction: ButtonInteraction) {
             }
         }
 
+        const shiftSnapshot: ShiftSnapshot = {
+            userId: user.id,
+            username: user.username,
+            avatarUrl: user.displayAvatarURL(),
+            guildId: guild.id,
+            jobId: userData.jobId,
+            payMult,
+            gearInvRowId: gearInvRow?.id ?? null,
+            gearCatalogName,
+            lastShiftMs: lastShift,
+            cooldownMs,
+            startedAt: now,
+            shiftType: "typing",
+        };
+
+        // A visual game when one is available to this player; the shift's
+        // cooldown starts now so walking away still costs the shift.
+        const shiftRun = await startWorkGame(shiftSnapshot, job.sector, _isTesterWork(user.id, interaction.member));
+        if (shiftRun === "running") {
+            await interaction.deleteReply().catch(() => { });
+            return safeFollowUp(interaction, { content: `${Mascot.Emotes.Angry} You're already on a shift — finish it first!`, flags: MessageFlags.Ephemeral });
+        }
+        if (shiftRun) {
+            await prisma.user.update({ where: { discordId: user.id }, data: { lastShift: new Date() } });
+            return showGame(shiftRun, shiftScreen);
+        }
+
         const game = await getWorkGameForUser(job.sector, user.id);
 
         // --- PREVIEW LOGIC ---
@@ -924,21 +965,8 @@ async function handleButton(interaction: ButtonInteraction) {
         // Disable buttons on the original game embed
         await safeEditReply(interaction, v2Reply(buildQuestionContainer()));
 
-        const settlement = await settleWorkShift({
-            userId: user.id,
-            username: user.username,
-            avatarUrl: user.displayAvatarURL(),
-            guildId: guild.id,
-            jobId: userData.jobId,
-            payMult,
-            gearInvRowId: gearInvRow?.id ?? null,
-            gearCatalogName,
-            lastShiftMs: lastShift,
-            cooldownMs,
-            startedAt: now,
-            shiftType: game.type,
-        }, isWin ? "win" : "fail", `**Correct Answer:** ${game.answer}`);
-        logShiftSettlement(interaction.client, guild, user.displayAvatarURL(), settlement);
+        const settlement = await settleWorkShift({ ...shiftSnapshot, shiftType: game.type }, isWin ? "win" : "fail", `**Correct Answer:** ${game.answer}`);
+        logShiftSettlement(interaction.client, guild, user.username, user.displayAvatarURL(), settlement);
         await safeFollowUp(interaction, v2Reply(buildShiftResultContainer(settlement, prefix)));
     }
 }

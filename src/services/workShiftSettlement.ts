@@ -36,7 +36,8 @@ export interface ShiftSnapshot {
 
 export interface ShiftLog {
   title: string;
-  description: string;
+  /** What the player did, without their name: "finished a shift as **Waiter**." */
+  action: string;
   fields: { name: string; value: string; inline?: boolean }[];
   color: number;
 }
@@ -45,7 +46,7 @@ export interface ShiftSettlement {
   /** The outcome after the Emergency Pager (a paged fail settles as a win). */
   outcome: Outcome;
   body: string;
-  /** Set when the player can be promoted; the caller adds the button. */
+  /** Set when the player can be promoted; the caller says how to accept it. */
   promotion: { jobId: string; title: string } | null;
   log: ShiftLog;
 }
@@ -180,7 +181,7 @@ async function settlePaid(snap: ShiftSnapshot, userData: any, job: any, outcome:
     const promo = await checkPromotion({ ...userData, shiftsWorked: (userData.shiftsWorked ?? 0) + 1 }, snap.guildId);
     if (promo.eligible && promo.nextJob) {
       promotion = { jobId: promo.nextJob.id, title: promo.nextJob.title };
-      promoLine = `\n\n**${Mascot.Emotes.JobPromotion} Promotion Available!**\nYou are ready for **${promo.nextJob.title}**! Click **Promote** below.`;
+      promoLine = `\n\n**${Mascot.Emotes.JobPromotion} Promotion Available!**\nYou are ready for **${promo.nextJob.title}**!`;
     } else if (promo.nextJob) {
       promoLine = `\n\nProgress to ${promo.nextJob.title}: need ${promotionGapText(promo)}`;
     }
@@ -224,9 +225,7 @@ async function settlePaid(snap: ShiftSnapshot, userData: any, job: any, outcome:
     promotion,
     log: {
       title: isWin ? "Work Shift: Complete" : "Work Shift: Partial",
-      description: isWin
-        ? `**${snap.username}** finished a shift as **${job.title}**.`
-        : `**${snap.username}** partly finished a shift as **${job.title}**.`,
+      action: isWin ? `finished a shift as **${job.title}**.` : `partly finished a shift as **${job.title}**.`,
       fields,
       color: isWin ? 0x2ECC71 : 0xF1C40F,
     },
@@ -258,7 +257,7 @@ async function settleFail(snap: ShiftSnapshot, userData: any, job: any, failDeta
     promotion: null,
     log: {
       title: "Work Shift: Failed",
-      description: `**${snap.username}** failed their shift as **${job.title}**.`,
+      action: `failed their shift as **${job.title}**.`,
       fields: [
         { name: "User", value: `<@${snap.userId}>`, inline: true },
         { name: "Penalty", value: "No Pay", inline: true },

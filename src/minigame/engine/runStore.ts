@@ -98,3 +98,16 @@ export function pressEngineRun<S>(
 ): Promise<StepResult<S>> {
   return advance(host, ownerId, runId, (run) => turn >= (run.pressTurn ?? 0) && turn <= run.turn, step, PRESS_ATTEMPTS, true);
 }
+
+/**
+ * Deletes a run the player walked away from, if it is still the given run.
+ * Returns it to exactly one caller, who then settles it.
+ */
+export async function abandonEngineRun(host: HostKind, ownerId: string, runId: string): Promise<EngineRun | null> {
+  const key = runKey(host, ownerId);
+  const raw = await redisService.getInstance().get(key);
+  if (!raw) return null;
+  const run = JSON.parse(raw) as EngineRun;
+  if (run.runId !== runId) return null;
+  return (await casSwap(key, raw, null, RUN_TTL_SECONDS)) ? run : null;
+}

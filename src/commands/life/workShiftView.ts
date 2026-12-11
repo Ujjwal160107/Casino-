@@ -8,7 +8,8 @@ import type { ShiftSettlement } from "../../services/workShiftSettlement";
 /** The result card a player sees after a shift, with the Promote button when earned. */
 export function buildShiftResultContainer(settlement: ShiftSettlement, prefix: string): ContainerBuilder {
   if (settlement.outcome === "fail") return plainContainer(settlement.body);
-  const container = plainContainer(settlement.body, nextStepHint("work", prefix)!);
+  const body = settlement.promotion ? `${settlement.body} Click **Promote** below.` : settlement.body;
+  const container = plainContainer(body, nextStepHint("work", prefix)!);
   if (settlement.promotion) {
     container.addActionRowComponents(new ActionRowBuilder<ButtonBuilder>().addComponents(
       new ButtonBuilder()
@@ -21,12 +22,12 @@ export function buildShiftResultContainer(settlement: ShiftSettlement, prefix: s
   return container;
 }
 
-export function logShiftSettlement(client: Client, guild: any, avatarUrl: string, settlement: ShiftSettlement): void {
+export function logShiftSettlement(client: Client, guild: any, username: string, avatarUrl: string, settlement: ShiftSettlement): void {
   void logToChannel(client, {
     guild,
     type: "ECONOMY",
     title: settlement.log.title,
-    description: settlement.log.description,
+    description: `**${username}** ${settlement.log.action}`,
     fields: settlement.log.fields,
     thumbnail: avatarUrl,
     color: settlement.log.color,
