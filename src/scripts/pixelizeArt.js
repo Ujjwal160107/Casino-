@@ -1,6 +1,6 @@
 // Turns AI-generated art into clean pixel art for the bot. See usage below.
 // node src/scripts/pixelizeArt.js <in> <out> <mode> [grid] [scale]
-// modes: magenta | green (chroma key sprite), tile, card
+// modes: magenta | green (chroma key sprite), tile, tileclean (tile with no logo patch), card
 // Every output: key/crop the background + Gemini logo away, rebuild on a true
 // pixel grid, snap to one shared 32-colour palette (ENDESGA 32), upscale nearest.
 const { createCanvas, loadImage } = require("canvas");
@@ -23,7 +23,7 @@ const isKey = {
   green: (r, g, b) => g > 150 && r < 140 && b < 140 && g - Math.max(r, b) > 60,
 };
 (async () => {
-  const [, , inp, out, mode, gridArg, scaleArg] = process.argv;
+  let [, , inp, out, mode, gridArg, scaleArg] = process.argv;
   const img = await loadImage(inp);
   let W = img.width, H = img.height;
   const c = createCanvas(W, H), x = c.getContext("2d");
@@ -45,6 +45,7 @@ const isKey = {
     crop = { x: 0, y: 0, w: W * 0.84, h: H * 0.84 }; // logo corner cut off
   }
 
+  if (mode === "tileclean") mode = "tile-nopatch";
   const grid = Number(gridArg) || (mode === "card" ? 160 : 32);
   const gw = grid, gh = mode === "card" ? Math.round(grid * crop.h / crop.w) : grid;
   // box-average each grid cell from the source (opaque pixels only)
