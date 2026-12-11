@@ -6,3 +6,4 @@ import "./simon/game";
 import "./dash/game";
 import "./stacker/game";
 import "./memory/game";
+import "./catch/game";
