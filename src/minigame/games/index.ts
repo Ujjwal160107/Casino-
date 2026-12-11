@@ -3,3 +3,4 @@ import "./penalty/game";
 import "./whack/game";
 import "./shell/game";
 import "./simon/game";
+import "./dash/game";
