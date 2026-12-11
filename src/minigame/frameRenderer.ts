@@ -130,9 +130,9 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   return (await drawFrame(spec)).toBuffer("image/png");
 }
 
-/** Frames per animated move and time per frame: about a third of a second in all. */
-export const TWEEN_STEPS = 5;
-export const TWEEN_FRAME_MS = 70;
+/** Frames per animated move and time per frame: about two thirds of a second in all. */
+export const TWEEN_STEPS = 7;
+export const TWEEN_FRAME_MS = 95;
 
 /** A GIF of the move from one frame to the next, resting on the new frame. */
 export async function renderMove(from: FrameSpec, to: FrameSpec): Promise<Buffer> {
