@@ -8,7 +8,8 @@ import { encodeGif } from "./gifEncoder";
 
 /** A badge draws at BADGE_SIZE of the cell in its top-right corner, over whatever fills the cell. */
 /** `id` names the same thing across frames, so an animation can slide it between cells. */
-export interface FrameSprite { id?: string; asset: string; x: number; y: number; alpha?: number; badge?: boolean }
+/** `walk` holds two step poses an animation alternates while the sprite slides; still frames ignore it. */
+export interface FrameSprite { id?: string; asset: string; x: number; y: number; alpha?: number; badge?: boolean; walk?: [string, string] }
 export interface FrameTint { x: number; y: number; color: string; alpha?: number }
 /** Short text (a number, a letter) drawn in a small box in a cell's top-left corner. */
 export interface FrameLabel { x: number; y: number; text: string }

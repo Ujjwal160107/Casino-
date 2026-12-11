@@ -94,3 +94,17 @@ describe("tween jumps", () => {
     expect(mid.every((s) => s.alpha! > 0 && s.alpha! < 1)).toBe(true);
   });
 });
+
+describe("walk poses", () => {
+  it("alternates step poses on a sliding sprite and rests on its standing pose", () => {
+    const from = { ...base, sprites: [{ id: "hero", asset: "stand", walk: ["w1", "w2"] as [string, string], x: 0, y: 0 }] };
+    const to = { ...base, sprites: [{ id: "hero", asset: "stand", walk: ["w1", "w2"] as [string, string], x: 1, y: 0 }] };
+    const assets = tweenFrames(from, to, 5).map((f) => f.sprites[0].asset);
+    expect(assets).toEqual(["w1", "w2", "w1", "w2", "stand"]);
+  });
+
+  it("a sprite that stays put keeps its standing pose", () => {
+    const still = { ...base, sprites: [{ id: "hero", asset: "stand", walk: ["w1", "w2"] as [string, string], x: 1, y: 1 }] };
+    expect(tweenFrames(still, { ...still, hud: "x" }, 4).every((f) => f.sprites[0].asset === "stand")).toBe(true);
+  });
+});

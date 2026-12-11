@@ -21,6 +21,10 @@ export const guardNextSprite = (next: Dir) => `heist_emoji_${next}`;
 export const fortunaSprite = (facing: Dir, hasGem: boolean) => `heist_fortuna_${facing}${hasGem ? "_gem" : ""}`;
 export const FORTUNA_CAUGHT = "heist_fortuna_caught";
 export const guardSprite = (facing: Dir) => `heist_guard_${facing}`;
+/** Step poses shown while a character slides between cells (see FrameSprite.walk). */
+export const fortunaWalk = (facing: Dir, hasGem: boolean): [string, string] =>
+  [1, 2].map((n) => `${fortunaSprite(facing, hasGem)}_walk${n}`) as [string, string];
+export const guardWalk = (facing: Dir): [string, string] => [1, 2].map((n) => `${guardSprite(facing)}_walk${n}`) as [string, string];
 export const GUARD_ALERT = "heist_guard_alert";
 export const GEM = "heist_gem";
 export const EXIT = "heist_exit";

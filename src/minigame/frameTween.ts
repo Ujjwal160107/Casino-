@@ -11,7 +11,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const MAX_SLIDE = 2;
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t));
 
-function spritesAt(from: FrameSprite[], to: FrameSprite[], t: number): FrameSprite[] {
+function spritesAt(from: FrameSprite[], to: FrameSprite[], t: number, step: number): FrameSprite[] {
   const near = (a: FrameSprite, b: FrameSprite) => Math.abs(a.x - b.x) <= MAX_SLIDE && Math.abs(a.y - b.y) <= MAX_SLIDE;
   const toByKey = new Map(to.map((s) => [spriteKey(s), s]));
   const before = new Map(from.filter((s) => { const n = toByKey.get(spriteKey(s)); return n && near(s, n); }).map((s) => [spriteKey(s), s]));
@@ -21,8 +21,9 @@ function spritesAt(from: FrameSprite[], to: FrameSprite[], t: number): FrameSpri
   for (const s of from) if (!after.has(spriteKey(s))) out.push({ ...s, alpha: (s.alpha ?? 1) * (1 - t) });
   for (const s of to) {
     const old = before.get(spriteKey(s));
+    const moved = old && (old.x !== s.x || old.y !== s.y);
     out.push(old
-      ? { ...s, x: lerp(old.x, s.x, t), y: lerp(old.y, s.y, t) }
+      ? { ...s, x: lerp(old.x, s.x, t), y: lerp(old.y, s.y, t), ...(moved && s.walk ? { asset: s.walk[step % 2] } : {}) }
       : { ...s, alpha: (s.alpha ?? 1) * t });
   }
   return out;
@@ -42,7 +43,7 @@ export function tweenFrames(from: FrameSpec, to: FrameSpec, steps: number): Fram
   return Array.from({ length: steps }, (_, i) => {
     const t = ease((i + 1) / steps);
     if (i === steps - 1) return to;
-    return { ...to, sprites: spritesAt(from.sprites, to.sprites, t), tints: tintsAt(from.tints, to.tints, t) };
+    return { ...to, sprites: spritesAt(from.sprites, to.sprites, t, i), tints: tintsAt(from.tints, to.tints, t) };
   });
 }
 
