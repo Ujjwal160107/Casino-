@@ -11,6 +11,8 @@ export interface ShiftOutcome {
   success: boolean;
   /** Gross pay already credited to the wallet for this shift (0 when none). */
   earnings: number;
+  /** False for a partial shift: paid, but no quest progress. Default true. */
+  questProgress?: boolean;
 }
 
 /**
@@ -33,9 +35,10 @@ export async function recordShiftOutcome(outcome: ShiftOutcome) {
     },
   });
 
-  if (outcome.success) questBus.emit("work:complete", { discordId: outcome.discordId });
+  const quests = outcome.questProgress !== false;
+  if (quests && outcome.success) questBus.emit("work:complete", { discordId: outcome.discordId });
   // EARN_WORK ("earn 100k+ from work") listens for this; nothing emitted it.
-  if (outcome.earnings > 0) questBus.emit("work:earn", { discordId: outcome.discordId, amount: outcome.earnings });
+  if (quests && outcome.earnings > 0) questBus.emit("work:earn", { discordId: outcome.discordId, amount: outcome.earnings });
 
   return tax;
 }

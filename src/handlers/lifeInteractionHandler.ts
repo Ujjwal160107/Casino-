@@ -1,13 +1,14 @@
 import { Interaction, ButtonInteraction, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, MessageFlags, ContainerBuilder, TextDisplayBuilder } from "discord.js";
 import { enroll, claimScholarship, dropout } from "../services/educationService";
-import { fmtCurrency, formatDuration } from "../utils/format";
+import { fmtCurrency } from "../utils/format";
 import { Mascot, getEmoteUrl } from "../config/branding";
 import prisma from "../utils/prisma";
 import { logToChannel } from "../utils/discordLogger";
 import { recordShiftOutcome } from "../services/shiftOutcomeService";
+import { settleWorkShift } from "../services/workShiftSettlement";
+import { buildShiftResultContainer, logShiftSettlement } from "../commands/life/workShiftView";
 import { applyRelaxOption, getRelaxSnapshot } from "../services/relaxService";
 import { buildRelaxDashboard } from "../commands/life/relax";
-import { checkCounterfeitKit, checkCrownOfGreed, checkDevilContract } from "../services/shopBuffs";
 import { redisService } from "../services/redisService";
 import { getRequiredGearKey } from "../services/jobService";
 import { JOB_SHOP_CATALOG } from "../utils/shopCatalog";
@@ -670,8 +671,8 @@ async function handleButton(interaction: ButtonInteraction) {
         if (!await safeDeferReply(interaction)) return;
 
         // Import here to avoid circular dependencies if any
-        const { getJob, getJobPay, checkPromotion, checkDemotion, getWorkEvent, promotionGapText } = require("../services/jobService");
-        const { getWorkGame, getWorkGameForUser } = require("../services/minigameService");
+        const { getJob, getWorkEvent } = require("../services/jobService");
+        const { getWorkGameForUser } = require("../services/minigameService");
         const { getRecentIds, recordRecentId } = require("../services/jobAntiRepeat");
 
         const userData = await prisma.user.findUnique({
@@ -920,324 +921,24 @@ async function handleButton(interaction: ButtonInteraction) {
             await safeEditReply(interaction, v2Reply(buildQuestionContainer()));
         }
 
-        // --- Emergency Pager: redirect one shift failure ---
-        if (!isWin) {
-            const pagerData = await redisService.get<{ active: boolean }>(`emergency_pager:${user.id}`);
-            if (pagerData?.active) {
-                await redisService.del(`emergency_pager:${user.id}`);
-                isWin = true;
-            }
-        }
+        // Disable buttons on the original game embed
+        await safeEditReply(interaction, v2Reply(buildQuestionContainer()));
 
-        // --- RESULT ---
-        if (isWin) {
-            // Streak Logic
-            const ONE_DAY = 24 * 60 * 60 * 1000;
-            const TWO_DAYS = 48 * 60 * 60 * 1000; // 48h buffer to keep streak
-            const timeSinceLast = now - lastShift;
-
-            let newStreak = userData.jobStreak;
-            if (timeSinceLast > TWO_DAYS) {
-                newStreak = 1; // Reset
-            } else if (timeSinceLast > ONE_DAY || newStreak === 0) {
-                // First shift ever or > 24h since last
-                newStreak += 1;
-            }
-            // else: same day, streak maintained but not increased
-
-            // Payout Calculation
-            let amount = await getJobPay(job, guild.id);
-
-            // Apply Gear Bonus
-            const gearBonus = Math.floor(amount * payMult);
-            amount += gearBonus;
-
-            // Apply Streak Bonus (max 50%)
-            const streakBonusPct = Math.min(50, (newStreak - 1) * 5); // 5% per day
-            const streakBonus = Math.floor(amount * (streakBonusPct / 100));
-            amount += streakBonus;
-
-            // Apply Counterfeit Kit buff if active
-            const counterfeitMult = await checkCounterfeitKit(user.id);
-            if (counterfeitMult > 1) amount = Math.floor(amount * counterfeitMult);
-
-            // Apply Crown of Greed and Devil Contract income modifiers
-            const crownMult = await checkCrownOfGreed(user.id);
-            const devilReduction = await checkDevilContract(user.id);
-            if (crownMult !== 1) amount = Math.floor(amount * crownMult);
-            if (devilReduction !== 1) amount = Math.floor(amount * devilReduction);
-
-            // Fetch current sector reputation (BEFORE granting +5 so current tier applies to this shift)
-            const { getSectorReputation: _getShiftRep, addSectorReputation: _addShiftRep } = require("../services/jobReputationService");
-            const shiftRepData = await _getShiftRep(user.id, job.sector);
-            amount = Math.floor(amount * shiftRepData.tier.payBonus);
-            const repStressReduction = shiftRepData.tier.stressReduction;
-            const repGearWearReduction = shiftRepData.tier.gearWearReduction;
-
-            // --- Job Store item effects ---
-            const jobEffectNotes: string[] = [];
-
-            // Premium Tools Oil flag — consumed only when gear wear is calculated below
-            const oilData = await redisService.get<{ shiftsLeft: number }>(`tools_oil:${user.id}`);
-
-            // Lucky Tie: +10% payout bonus on this shift
-            const tieData = await redisService.get<{ active: boolean }>(`lucky_tie:${user.id}`);
-            if (tieData?.active) {
-                const tieBonus = Math.floor(amount * 0.10);
-                amount += tieBonus;
-                jobEffectNotes.push(`Lucky Tie: +${fmtCurrency(tieBonus)} bonus`);
-            }
-
-            // Corporate Blessing: 40% chance of 2-3x payout; on fail +25 stress and extra gear wear
-            let corporateBlessingFailed = false;
-            const blessingData = await redisService.get<{ active: boolean }>(`corporate_blessing:${user.id}`);
-            if (blessingData?.active) {
-                await redisService.del(`corporate_blessing:${user.id}`);
-                if (Math.random() < 0.40) {
-                    const mult = 2 + Math.random();
-                    amount = Math.floor(amount * mult);
-                    jobEffectNotes.push(`Corporate Blessing: Massive payout! (${mult.toFixed(1)}x)`);
-                } else {
-                    // Failure: +25 stress, amount unchanged, plus durability damage below
-                    corporateBlessingFailed = true; // +25 stress is added (capped) with the shift update below
-                    jobEffectNotes.push(`Corporate Blessing: Failed — +25 stress and extra gear wear`);
-                }
-            }
-
-            // Overtime Contract flag — consumed in gear wear block below
-            const overtimeData = await redisService.get<{ gearRisk: boolean }>(`overtime_active:${user.id}`);
-
-            // Check Wallet Limit (Double check before payout)
-            let walletFull = false;
-            // userData.wallet is available from the earlier fetch (if we passed it down, but we are in the same scope?
-            // Yes, userData is defined at line 501 in the `work_shift` block.
-            // Wait, loop back: `userData` at line 501 includes wallet now due to my previous edit?
-            // YES.
-            if (MAX_SAFE_BALANCE && userData.wallet && userData.wallet.balance + amount > MAX_SAFE_BALANCE) {
-                amount = 0;
-                walletFull = true;
-            }
-
-            // Update User
-            await prisma.user.update({
-                where: { discordId: user.id },
-                data: {
-                    wallet: { update: { balance: { increment: amount } } },
-                    shiftsWorked: { increment: 1 },
-                    // +5 base (reduced by rep tier), +25 on a failed Corporate Blessing, capped at 100
-                    jobStress: Math.min(100, (userData.jobStress || 0) + Math.max(0, 5 - repStressReduction) + (corporateBlessingFailed ? 25 : 0)),
-                    jobStreak: newStreak,
-                    lastShift: new Date(),
-                    jobFailStreak: 0 // Reset fail streak on success
-                }
-            });
-            void enqueueWorkReminder(user.id);
-
-            // Grant reputation AFTER DB write — takes effect on the NEXT shift
-            // Focus Headphones: doubles rep gain for the next 3 successful shifts
-            let shiftRepGain = 5;
-            const focusRepData = await redisService.get<{ shiftsLeft: number; repMult: number }>(`focus_headphones:${user.id}`);
-            if (focusRepData && focusRepData.shiftsLeft > 0 && focusRepData.repMult) {
-                shiftRepGain = 5 * focusRepData.repMult;
-                const focusRemaining = focusRepData.shiftsLeft - 1;
-                if (focusRemaining <= 0) {
-                    await redisService.del(`focus_headphones:${user.id}`);
-                } else {
-                    const focusTtl = await redisService.getInstance().ttl(`focus_headphones:${user.id}`);
-                    if (focusTtl > 0) await redisService.set(`focus_headphones:${user.id}`, { ...focusRepData, shiftsLeft: focusRemaining }, focusTtl);
-                }
-                jobEffectNotes.push(`Focus Headphones: doubled rep gain (${focusRemaining} shifts left)`);
-            }
-            const shiftRepResult = await _addShiftRep(user.id, job.sector, shiftRepGain, "shift_success");
-            if (shiftRepResult.tierChanged) {
-                jobEffectNotes.push(`Reputation: **${shiftRepResult.tier.name}** tier reached! (${shiftRepResult.after} rep)`);
-            } else {
-                jobEffectNotes.push(`Reputation: +5 (${shiftRepResult.after} — ${shiftRepResult.tier.name})`);
-            }
-
-            // Check Promotion with the shift just worked counted
-            const promoCheck = await checkPromotion({ ...userData, shiftsWorked: (userData.shiftsWorked ?? 0) + 1 }, guild.id);
-
-            // Income tax, work log and quest progress (amount is 0 when the wallet was full)
-            const workTax = await recordShiftOutcome({
-                discordId: userData.discordId,
-                jobId: userData.jobId!,
-                shiftType: game.type,
-                success: true,
-                earnings: amount,
-            });
-
-            let earningsText = `${fmtCurrency(amount)}\n(Base Pay + ${streakBonusPct}% Streak Bonus)`;
-            if (walletFull) {
-                earningsText = `~~${fmtCurrency(amount)}~~ 0\n(Wallet Limit Reached)`;
-            }
-            // --- Gear durability wear ---
-            if (gearInvRow && gearCatalogName) {
-                const currentDurability = (gearInvRow.meta as any)?.durability ?? 100;
-
-                // Base wear: 2-6 per successful shift, reduced by rep tier. At
-                // 5-12 a Repair Coupon cost more per shift than entry jobs paid.
-                let totalWear = Math.max(0, (2 + Math.floor(Math.random() * 5)) - repGearWearReduction);
-
-                // Overtime Contract: extra 15-30 wear
-                if (overtimeData?.gearRisk) {
-                    await redisService.del(`overtime_active:${user.id}`);
-                    totalWear += 15 + Math.floor(Math.random() * 16);
-                }
-
-                // Corporate Blessing failure: extra 20-35 wear
-                if (corporateBlessingFailed) {
-                    totalWear += 20 + Math.floor(Math.random() * 16);
-                }
-
-                // Premium Tools Oil: halve wear, consume a shift
-                if (oilData && oilData.shiftsLeft > 0) {
-                    totalWear = Math.ceil(totalWear / 2);
-                    const oilRemaining = oilData.shiftsLeft - 1;
-                    if (oilRemaining <= 0) {
-                        await redisService.del(`tools_oil:${user.id}`);
-                    } else {
-                        const oilTtl = await redisService.getInstance().ttl(`tools_oil:${user.id}`);
-                        if (oilTtl > 0) await redisService.set(`tools_oil:${user.id}`, { shiftsLeft: oilRemaining }, oilTtl);
-                    }
-                    jobEffectNotes.push(`Premium Tools Oil: reduced gear wear (${oilRemaining} shifts left)`);
-                }
-
-                // Warranty Card: if wear would bring durability to 0, block all wear
-                const projectedDurability = currentDurability - totalWear;
-                const warrantyData = await redisService.get<{ active: boolean }>(`warranty_card:${user.id}`);
-                if (projectedDurability <= 0 && warrantyData?.active) {
-                    await redisService.del(`warranty_card:${user.id}`);
-                    jobEffectNotes.push(`Warranty Card protected your **${gearCatalogName}** from breaking`);
-                    totalWear = 0;
-                }
-
-                if (totalWear > 0) {
-                    const newDurability = Math.max(0, currentDurability - totalWear);
-                    await prisma.inventory.update({
-                        where: { id: gearInvRow.id },
-                        data: { meta: { ...((gearInvRow.meta as any) ?? {}), durability: newDurability } },
-                    });
-                    if (newDurability <= 0) {
-                        jobEffectNotes.push(`**Gear Broken:** ${gearCatalogName} hit 0/100 — use a Repair Coupon before next shift`);
-                    } else {
-                        jobEffectNotes.push(`Gear Wear: ${gearCatalogName} -${totalWear} durability (${newDurability}/100)`);
-                    }
-                }
-            }
-
-            if (jobEffectNotes.length > 0) {
-                earningsText += `\n${jobEffectNotes.map(n => `- ${n}`).join("\n")}`;
-            }
-
-            let winBody = `## ${Mascot.Emotes.JobWorking} Shift Complete\n` +
-                `Great work! You finished your shift as a **${job.title}**.\n\n**Earnings:** ${earningsText}\n\n**Lifetime Shifts:** ${(userData.shiftsWorked ?? 0) + 1}\n**Stress:** +5`;
-
-            if (!walletFull) {
-                winBody += workTax.shielded
-                    ? `\n\n**Tax:** Shielded`
-                    : `\n\n**Tax (8%):** -${fmtCurrency(workTax.taxPaid)}`;
-            }
-
-            if (newStreak > 1) {
-                winBody += `\n**Job Streak:** ${newStreak} Days`;
-            }
-
-            const rows: ActionRowBuilder<ButtonBuilder>[] = [];
-
-            if (promoCheck.eligible && promoCheck.nextJob) {
-                winBody += `\n\n**${Mascot.Emotes.JobPromotion} Promotion Available!**\nYou are ready for **${promoCheck.nextJob.title}**! Click **Promote** below.`;
-
-                rows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(
-                    new ButtonBuilder()
-                        .setCustomId(`work_promote_${promoCheck.nextJob.id}`)
-                        .setLabel(`Promote → ${promoCheck.nextJob.title}`)
-                        .setStyle(ButtonStyle.Primary)
-                        .setEmoji(Mascot.Emotes.JobPromotion)
-                ));
-            } else if (promoCheck.nextJob) {
-                winBody += `\n\nProgress to ${promoCheck.nextJob.title}: need ${promotionGapText(promoCheck)}`;
-            }
-
-            // Disable buttons on the original game embed
-            await safeEditReply(interaction, v2Reply(buildQuestionContainer()));
-
-            // Log Success
-            logToChannel(interaction.client, {
-                guild: guild,
-                type: "ECONOMY",
-                title: "Work Shift: Complete",
-                description: `**${user.username}** finished a shift as **${job.title}**.`,
-                fields: [
-                    { name: "User", value: `<@${user.id}>`, inline: true },
-                    { name: "Earnings", value: fmtCurrency(amount), inline: true },
-                    { name: "Job", value: job.title, inline: true },
-                    { name: "Streak", value: `${newStreak}`, inline: true }
-                ],
-                thumbnail: user.displayAvatarURL(),
-                color: 0x2ECC71
-            });
-
-            const workPrefix = await getGuildPrefix(guild.id);
-            const winContainer = plainContainer(winBody, nextStepHint("work", workPrefix)!);
-            for (const r of rows) winContainer.addActionRowComponents(r);
-
-            await safeFollowUp(interaction, v2Reply(winContainer));
-
-        } else {
-            // FAILED — no lifetime shift credit, no XP anymore, just cooldown + stress
-            await prisma.user.update({
-                where: { discordId: user.id },
-                data: {
-                    lastShift: new Date(), // Trigger cooldown
-                    jobStress: Math.min(100, (userData.jobStress || 0) + 10) // +10 Stress, capped at 100
-                }
-            });
-            void enqueueWorkReminder(user.id);
-
-            // Check Demotion (uses 3-strike consecutive failure system)
-            const prevJobTitleFail = getJob(userData.jobId)?.title ?? "Previous Role";
-            const demoCheck = await checkDemotion(userData);
-
-            const desc = `You messed up the task!\n\n**Correct Answer:** ${game.answer}\n\n**Penalty:**\n- No Pay\n- **+10 Stress**\n- No lifetime shift credit\n\nCome back in **${cooldownSeconds > 0 ? formatDuration(cooldownMs) : "a moment"}**.`;
-
-            let failBody = `## ${Mascot.Emotes.Fail} Shift Failed\n${desc}`;
-
-            if (demoCheck.demoted) {
-                failBody += `\n\n**Demoted**\n**${prevJobTitleFail}** → **${demoCheck.prevJob?.title ?? "previous role"}**\n${demoCheck.msg}`;
-            } else if (demoCheck.msg) {
-                failBody += `\n\n**Warning**\n${demoCheck.msg}`;
-            }
-
-            // Disable buttons on the original game embed
-            await safeEditReply(interaction, v2Reply(buildQuestionContainer()));
-
-            await recordShiftOutcome({
-                discordId: userData.discordId,
-                jobId: userData.jobId!,
-                shiftType: game.type,
-                success: false,
-                earnings: 0,
-            });
-
-            // Log Failure
-            logToChannel(interaction.client, {
-                guild: guild,
-                type: "ECONOMY",
-                title: "Work Shift: Failed",
-                description: `**${user.username}** failed their shift as **${job.title}**.`,
-                fields: [
-                    { name: "User", value: `<@${user.id}>`, inline: true },
-                    { name: "Penalty", value: "No Pay", inline: true },
-                    { name: "Job", value: job.title, inline: true }
-                ],
-                thumbnail: user.displayAvatarURL(),
-                color: 0xE74C3C
-            });
-
-            const failContainer = plainContainer(failBody);
-
-            await safeFollowUp(interaction, v2Reply(failContainer));
-        }
+        const settlement = await settleWorkShift({
+            userId: user.id,
+            username: user.username,
+            avatarUrl: user.displayAvatarURL(),
+            guildId: guild.id,
+            jobId: userData.jobId,
+            payMult,
+            gearInvRowId: gearInvRow?.id ?? null,
+            gearCatalogName,
+            lastShiftMs: lastShift,
+            cooldownMs,
+            startedAt: now,
+            shiftType: game.type,
+        }, isWin ? "win" : "fail", `**Correct Answer:** ${game.answer}`);
+        logShiftSettlement(interaction.client, guild, user.displayAvatarURL(), settlement);
+        await safeFollowUp(interaction, v2Reply(buildShiftResultContainer(settlement, prefix)));
     }
 }
