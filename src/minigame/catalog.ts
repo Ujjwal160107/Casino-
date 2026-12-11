@@ -2,3 +2,4 @@
 // press after a restart finds its game and host registered.
 import "../crime/crimeHost";
 import "./workHost";
+import "./games";
