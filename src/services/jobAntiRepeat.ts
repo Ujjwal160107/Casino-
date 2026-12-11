@@ -1,13 +1,15 @@
 import { redisService } from "./redisService";
 
+export type RecentKind = "event" | "task" | "game";
+
 const MAX_RECENT = 8;
 const TTL_SECONDS = 4 * 3600; // 4 hours
 
-function redisKey(discordId: string, type: "event" | "task"): string {
+function redisKey(discordId: string, type: RecentKind): string {
   return `job_recent_${type}:${discordId}`;
 }
 
-export async function getRecentIds(discordId: string, type: "event" | "task"): Promise<string[]> {
+export async function getRecentIds(discordId: string, type: RecentKind): Promise<string[]> {
   try {
     const data = await redisService.get<string[]>(redisKey(discordId, type));
     return data ?? [];
@@ -16,7 +18,7 @@ export async function getRecentIds(discordId: string, type: "event" | "task"): P
   }
 }
 
-export async function recordRecentId(discordId: string, type: "event" | "task", id: string): Promise<void> {
+export async function recordRecentId(discordId: string, type: RecentKind, id: string): Promise<void> {
   try {
     const recent = await getRecentIds(discordId, type);
     const updated = [id, ...recent.filter(r => r !== id)].slice(0, MAX_RECENT);
