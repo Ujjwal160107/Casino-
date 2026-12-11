@@ -12,10 +12,10 @@ const fresh = (roomId = "warehouse_a") => heistGame.create(seq(0.99), NOW, null,
 const ended = (s: Partial<HeistState>): HeistState => ({ ...fresh(), ...s });
 
 describe("heist game module", () => {
-  it("is a host-started game with a 5 s beat", () => {
+  it("is a host-started game whose guards step on their own every 2.5 s", () => {
     expect(heistGame.id).toBe("heist");
     expect(heistGame.pool).toBeNull();
-    expect(heistGame.beatMs).toBe(5_000);
+    expect(heistGame.beatMs).toBe(2_500);
   });
 
   it("starts in one of the level's rooms, and the variant is the room id", () => {

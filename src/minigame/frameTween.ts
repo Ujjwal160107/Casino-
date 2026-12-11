@@ -1,4 +1,4 @@
-import type { FrameSpec, FrameSprite, FrameTint } from "./frameRenderer";
+import type { FrameCone, FrameSpec, FrameSprite, FrameTint } from "./frameRenderer";
 
 // In-between frames for one move: things that exist in both frames slide from
 // the old cell to the new one; things that appear or vanish fade. Matching is
@@ -38,12 +38,29 @@ function tintsAt(from: FrameTint[], to: FrameTint[], t: number): FrameTint[] {
   ];
 }
 
+/** Cones with the same id slide and turn (shortest way round); the rest fade. */
+function conesAt(from: FrameCone[], to: FrameCone[], t: number): FrameCone[] {
+  const key = (c: FrameCone) => c.id ?? `${c.x},${c.y},${c.angle}`;
+  const old = new Map(from.map((c) => [key(c), c]));
+  const kept = new Set(to.map(key));
+  const turn = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; };
+  return [
+    ...from.filter((c) => !kept.has(key(c))).map((c) => ({ ...c, alpha: (c.alpha ?? 1) * (1 - t) })),
+    ...to.map((c) => {
+      const o = old.get(key(c));
+      return o
+        ? { ...c, x: lerp(o.x, c.x, t), y: lerp(o.y, c.y, t), angle: turn(o.angle, c.angle), cells: [...o.cells, ...c.cells] }
+        : { ...c, alpha: (c.alpha ?? 1) * t };
+    }),
+  ];
+}
+
 /** `steps` frames moving from `from` to `to`; the last one equals `to`. Text (HUD, labels) is the new frame's. */
 export function tweenFrames(from: FrameSpec, to: FrameSpec, steps: number): FrameSpec[] {
   return Array.from({ length: steps }, (_, i) => {
     const t = ease((i + 1) / steps);
     if (i === steps - 1) return to;
-    return { ...to, sprites: spritesAt(from.sprites, to.sprites, t, i), tints: tintsAt(from.tints, to.tints, t) };
+    return { ...to, sprites: spritesAt(from.sprites, to.sprites, t, i), tints: tintsAt(from.tints, to.tints, t), cones: conesAt(from.cones ?? [], to.cones ?? [], t) };
   });
 }
 

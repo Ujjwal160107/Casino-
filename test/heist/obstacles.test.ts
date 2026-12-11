@@ -138,34 +138,34 @@ describe("drawing cameras and lasers", () => {
     expect(spriteAt(spec, 4, 4)).toEqual(["heist_camera_up", "heist_emoji_right"]);
   });
 
-  it("a camera's cone is tinted now, and its next cone faintly", () => {
-    const tints = heistFrameSpec(state(CAM, {}), CAM).tints;
-    expect(tints).toContainEqual({ x: 4, y: 3, color: "rgba(255, 214, 90, 0.22)" });
+  it("a camera shows a red wedge now, and a faint one where it looks next", () => {
+    const cones = heistFrameSpec(state(CAM, {}), CAM).cones!;
+    expect(cones.filter((c) => !c.faint).flatMap((c) => c.cells)).toContainEqual({ x: 4, y: 3 });
     // Next turn it looks right, along the wall: nothing new inside the room.
-    expect(tints.filter((t) => t.color.includes("0.1)")).every((t) => t.y < 4)).toBe(true);
+    expect(cones.filter((c) => c.faint).flatMap((c) => c.cells).every((t) => t.y < 4)).toBe(true);
   });
 
   it("smoke hides camera cones", () => {
-    expect(heistFrameSpec(state(CAM, { blindTurns: 2 }), CAM).tints).toHaveLength(0);
+    expect(heistFrameSpec(state(CAM, { blindTurns: 2 }), CAM).cones).toHaveLength(0);
   });
 
-  it("a lit gate: emitters on, beam cells red, countdown on each emitter", () => {
+  it("a lit gate: emitters on, a solid beam between them, countdown on each emitter", () => {
     const spec = heistFrameSpec(state(GATE, {}), GATE);
     expect(spriteAt(spec, 4, 0)).toEqual(["heist_laser_emitter_on"]);
     expect(spriteAt(spec, 4, 4)).toEqual(["heist_laser_emitter_on"]);
-    expect(spec.tints).toContainEqual({ x: 4, y: 2, color: "rgba(235, 40, 40, 0.55)" });
+    expect(spec.beams).toEqual([{ x1: 4, y1: 0, x2: 4, y2: 4, faint: false }]);
     expect(spec.labels).toContainEqual({ x: 4, y: 0, text: "2" });
   });
 
-  it("a dark gate about to light: emitters off, beam cells faintly red", () => {
+  it("a dark gate about to light: emitters off, a dashed beam", () => {
     const spec = heistFrameSpec(state(GATE, { turn: 3 }), GATE);
     expect(spriteAt(spec, 4, 0)).toEqual(["heist_laser_emitter_off"]);
-    expect(spec.tints).toContainEqual({ x: 4, y: 2, color: "rgba(235, 40, 40, 0.2)" });
+    expect(spec.beams).toEqual([{ x1: 4, y1: 0, x2: 4, y2: 4, faint: true }]);
     expect(spec.labels).toContainEqual({ x: 4, y: 0, text: "1" });
   });
 
-  it("a dark gate not about to light has no beam tint", () => {
+  it("a dark gate not about to light has no beam", () => {
     const spec = heistFrameSpec(state(GATE, { turn: 2 }), GATE);
-    expect(spec.tints.filter((t) => t.color.startsWith("rgba(235, 40, 40"))).toHaveLength(0);
+    expect(spec.beams).toHaveLength(0);
   });
 });

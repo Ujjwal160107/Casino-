@@ -27,9 +27,9 @@ const base: HeistState = {
 };
 
 describe("heist view", () => {
-  it("cones are tinted only while not blind", () => {
-    expect(heistFrameSpec(base, room).tints.length).toBeGreaterThan(0);
-    expect(heistFrameSpec({ ...base, blindTurns: 2 }, room).tints).toHaveLength(0);
+  it("guards show a red sight wedge only while not blind", () => {
+    expect(heistFrameSpec(base, room).cones!.some((c) => !c.faint && c.cells.length > 0)).toBe(true);
+    expect(heistFrameSpec({ ...base, blindTurns: 2 }, room).cones).toHaveLength(0);
   });
 
   it("a guard with next different from facing gets the alert sprite", () => {
@@ -65,10 +65,10 @@ describe("heist view", () => {
     expect(sprites.filter((s) => s.badge).map((s) => s.asset)).toEqual(["heist_guard_alert"]);
   });
 
-  it("tints the guard's next cone more faintly than its current cone", () => {
-    const tints = heistFrameSpec(walker, room).tints;
-    const now = tints.filter((t) => t.color.includes("0.22"));
-    const next = tints.filter((t) => t.color.includes("0.1)"));
+  it("shows the guard's next sight as a faint wedge over cells it doesn't see yet", () => {
+    const cones = heistFrameSpec(walker, room).cones!;
+    const now = cones.filter((c) => !c.faint).flatMap((c) => c.cells);
+    const next = cones.filter((c) => c.faint).flatMap((c) => c.cells);
     expect(now.length).toBeGreaterThan(0);
     // The guard steps to (4,1), so its next cone reaches (2,1): beyond today's.
     expect(next).toContainEqual(expect.objectContaining({ x: 2, y: 1 }));
@@ -76,7 +76,7 @@ describe("heist view", () => {
   });
 
   it("no cones at all, current or next, while smoke blinds the guards", () => {
-    expect(heistFrameSpec({ ...base, blindTurns: 2 }, room).tints).toHaveLength(0);
+    expect(heistFrameSpec({ ...base, blindTurns: 2 }, room).cones).toHaveLength(0);
   });
 
   it("draws faint grid lines so cells are easy to read", () => {

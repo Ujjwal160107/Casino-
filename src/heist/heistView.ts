@@ -1,17 +1,14 @@
-import type { FrameSpec, FrameSprite } from "../minigame/frameRenderer";
+import type { FrameBeam, FrameCone, FrameSpec, FrameSprite } from "../minigame/frameRenderer";
 import { ALARM_MS, cameraCells, cameraFacing, laserLit, previewGuards, turnsUntilSwitch, visibleCells } from "./rules";
 import {
   EXIT, GEM, GUARD_ALERT, SMOKE, cameraSprite, coverSprite, fortunaSprite, fortunaWalk, guardNextSprite, guardSprite, guardWalk, laserEmitterSprite,
 } from "./heistAssets";
-import type { HeistState, Room } from "./types";
+import type { Dir, HeistState, Room } from "./types";
 
 const CELL_PX = 64;
-const CONE_TINT = "rgba(255, 214, 90, 0.22)";
-const NEXT_CONE_TINT = "rgba(255, 214, 90, 0.1)";
+const ANGLE: Record<Dir, number> = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
 const SPOTTED_TINT = "rgba(235, 64, 52, 0.45)";
 const GRID = "rgba(255, 255, 255, 0.14)";
-const BEAM_TINT = "rgba(235, 40, 40, 0.55)";
-const NEXT_BEAM_TINT = "rgba(235, 40, 40, 0.2)";
 
 function clock(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -29,14 +26,17 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     sprites.push({ asset: guardNextSprite(cameraFacing(cam, state.turn + 1)), ...cam.pos, badge: true });
   }
   const labels = [];
-  const beamTints = [];
+  const beams: FrameBeam[] = [];
   for (const gate of room.lasers) {
     const on = laserLit(gate, state.turn);
     for (const e of gate.emitters) sprites.push({ asset: laserEmitterSprite(on), ...e });
     labels.push({ ...gate.emitters[0], text: String(turnsUntilSwitch(gate, state.turn)) });
     // Lit now, or lighting up on the next step: both are danger the player must see.
-    const color = on ? BEAM_TINT : laserLit(gate, state.turn + 1) ? NEXT_BEAM_TINT : null;
-    if (color) beamTints.push(...gate.cells.map((p) => ({ ...p, color })));
+    const soon = !on && laserLit(gate, state.turn + 1);
+    if (on || soon) {
+      const [a, b] = gate.emitters;
+      beams.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, faint: soon });
+    }
   }
   if (state.gem) sprites.push({ asset: GEM, ...state.gem });
   state.guards.forEach((g, i) => {
@@ -48,23 +48,24 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
   });
   sprites.push({ id: "fortuna", asset: fortunaSprite(state.facing, state.hasGem), walk: fortunaWalk(state.facing, state.hasGem), ...state.fortuna });
 
-  // Current cones, then a fainter tint for cells the guards will see after their next step.
+  // Red sight wedges now, and a dashed one for cells only seen after the next step.
   const key = (p: { x: number; y: number }) => `${p.x},${p.y}`;
-  const blind = state.blindTurns > 0;
-  const nowCells = blind ? [] : [
-    ...state.guards.flatMap((g) => visibleCells(g, room)),
-    ...room.cameras.flatMap((c) => cameraCells(c, room, state.turn)),
-  ];
-  const lit = new Set(nowCells.map(key));
-  const nextCells = blind ? [] : [
-    ...previewGuards(state, room).flatMap((g) => visibleCells(g, room)),
-    ...room.cameras.flatMap((c) => cameraCells(c, room, state.turn + 1)),
-  ].filter((p) => !lit.has(key(p)));
-  const tints = [
-    ...beamTints,
-    ...nowCells.map((p) => ({ ...p, color: CONE_TINT })),
-    ...[...new Map(nextCells.map((p) => [key(p), p])).values()].map((p) => ({ ...p, color: NEXT_CONE_TINT })),
-  ];
+  const cones: FrameCone[] = [];
+  if (state.blindTurns === 0) {
+    const nextGuards = previewGuards(state, room);
+    const now = [
+      ...state.guards.map((g, i) => ({ id: `guard-${i}-cone`, pos: g.pos, facing: g.facing, cells: visibleCells(g, room) })),
+      ...room.cameras.map((c, i) => ({ id: `cam-${i}-cone`, pos: c.pos, facing: cameraFacing(c, state.turn), cells: cameraCells(c, room, state.turn) })),
+    ];
+    const lit = new Set(now.flatMap((c) => c.cells).map(key));
+    const next = [
+      ...nextGuards.map((g, i) => ({ id: `guard-${i}-next-cone`, pos: g.pos, facing: g.facing, cells: visibleCells(g, room) })),
+      ...room.cameras.map((c, i) => ({ id: `cam-${i}-next-cone`, pos: c.pos, facing: cameraFacing(c, state.turn + 1), cells: cameraCells(c, room, state.turn + 1) })),
+    ].map((c) => ({ ...c, cells: c.cells.filter((p) => !lit.has(key(p))) }));
+    for (const c of now) cones.push({ id: c.id, ...c.pos, angle: ANGLE[c.facing], reach: room.cone, cells: c.cells });
+    for (const c of next) if (c.cells.length) cones.push({ id: c.id, ...c.pos, angle: ANGLE[c.facing], reach: room.cone, cells: c.cells, faint: true });
+  }
+  const tints = [];
   // The warning came last turn: this is the move that has to break line of sight.
   const justSpotted = state.warnTurn !== undefined && state.warnTurn === state.turn - 1;
   if (justSpotted) tints.push({ ...state.fortuna, color: SPOTTED_TINT });
@@ -75,6 +76,8 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     rows: room.height,
     cellPx: CELL_PX,
     tints,
+    cones,
+    beams,
     sprites,
     labels,
     grid: GRID,

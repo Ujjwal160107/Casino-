@@ -6,7 +6,8 @@ export { activeMsAt, MAX_GAP_MS } from "../minigame/engine/activeClock";
 // Pure heist rules: state in, state out. No I/O, no clock, no Math.random —
 // callers pass `now` and `rng` so every turn is reproducible in tests.
 
-export const IDLE_STEP_MS = 5_000;
+/** Guards step on their own this often while the player waits, so they never stand still for long. */
+export const IDLE_STEP_MS = 2_500;
 export const ALARM_MS = 180_000;
 export const SMOKE_TURNS = 2;
 export const SPEED_BONUS = 1.25;

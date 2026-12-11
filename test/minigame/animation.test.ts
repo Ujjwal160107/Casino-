@@ -108,3 +108,14 @@ describe("walk poses", () => {
     expect(tweenFrames(still, { ...still, hud: "x" }, 4).every((f) => f.sprites[0].asset === "stand")).toBe(true);
   });
 });
+
+describe("sight wedges", () => {
+  it("a wedge with the same id turns the short way round and ends on the new angle", () => {
+    const cone = (angle: number) => ({ id: "g", x: 1, y: 1, angle, reach: 3, cells: [{ x: 2, y: 1 }] });
+    const frames = tweenFrames({ ...base, cones: [cone(Math.PI)] }, { ...base, cones: [cone(-Math.PI / 2)] }, 4);
+    const mid = frames[1].cones![0].angle;
+    // From left (PI) to up (-PI/2) the short way passes through -3PI/4 (or 5PI/4), never through 0.
+    expect(Math.cos(mid)).toBeLessThan(0);
+    expect(frames[3].cones![0].angle).toBe(-Math.PI / 2);
+  });
+});
