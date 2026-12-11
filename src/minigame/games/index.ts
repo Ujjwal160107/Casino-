@@ -5,3 +5,4 @@ import "./shell/game";
 import "./simon/game";
 import "./dash/game";
 import "./stacker/game";
+import "./memory/game";
