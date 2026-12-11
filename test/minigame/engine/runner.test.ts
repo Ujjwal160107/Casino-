@@ -147,7 +147,7 @@ describe("game: router", () => {
     const run = await start();
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 7, "inc"), { userId: OWNER });
     await handleGameInteraction(i);
-    expect(JSON.stringify(i.reply.mock.calls)).toContain("That move is no longer valid.");
+    expect(JSON.stringify(i.followUp.mock.calls)).toContain("That move is no longer valid.");
   });
 
   it("applies the owner's press", async () => {
@@ -155,61 +155,110 @@ describe("game: router", () => {
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
     await handleGameInteraction(i);
     expect((await getEngineRun("work", OWNER))?.turn).toBe(1);
-    expect(i.update).toHaveBeenCalled();
+    expect(i.editReply).toHaveBeenCalled();
     disarmBeat(run.runId);
   });
 });
 
-describe("game: one call per press", () => {
-  it("the bot never acks a game button early in index", async () => {
+describe("game: acknowledged at once, then edited", () => {
+  it("the bot never acks a game button early in index (the router does, after its owner check)", async () => {
     const { resolveEarlyAckStrategy } = await import("../../../src/utils/interactionHelpers");
     const id = gameCustomId("crime", OWNER, "r", 0, "up");
     expect(resolveEarlyAckStrategy(fakeButton(id, { userId: OWNER }), id)).toBe("skip");
   });
 
-  it("a press is answered with the new frame in one call", async () => {
+  it("a press is acknowledged before any work, and the new frame arrives as an edit", async () => {
     const run = await start();
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
     await handleGameInteraction(i);
-    expect(i.order[0]).toBe("update");
-    expect(i.deferUpdate).not.toHaveBeenCalled();
-    expect(JSON.stringify(i.update.mock.calls)).toContain(gameCustomId("work", OWNER, run.runId, 1, "inc"));
+    expect(i.order).toEqual(["deferUpdate", "editReply"]);
+    // The GIF never rides in the acknowledgement, so its upload can't void the press.
+    expect(i.update).not.toHaveBeenCalled();
+    expect(JSON.stringify(i.editReply.mock.calls)).toContain(gameCustomId("work", OWNER, run.runId, 1, "inc"));
     disarmBeat(run.runId);
   });
 
-  it("a press that changes nothing is still acknowledged", async () => {
-    const run = await start();
-    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "wait"), { userId: OWNER });
-    await handleGameInteraction(i);
-    expect(i.deferUpdate).toHaveBeenCalledTimes(1);
-  });
-
-  it("a stale press is refused ephemerally, as the first and only response", async () => {
-    const run = await start();
-    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 9, "inc"), { userId: OWNER });
-    await handleGameInteraction(i);
-    expect(i.order).toEqual(["reply"]);
-    expect(i.ephemeral).toBe(true);
-  });
-
-  it("a slow press is acknowledged before Discord's deadline, then edited", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  it("the acknowledgement goes out even while the run lookup is slow", async () => {
     const run = await start();
     const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "inc"), { userId: OWNER });
     const { redisService } = await import("../../../src/services/redisService");
     const client = redisService.getInstance();
     const realGet = client.get.bind(client);
-    const spy = vi.spyOn(client, "get").mockImplementationOnce(async (k: any) => {
-      await new Promise((r) => setTimeout(r, 2_600));
-      return realGet(k);
-    });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const spy = vi.spyOn(client, "get").mockImplementationOnce(async (k: any) => { await gate; return realGet(k); });
     const done = handleGameInteraction(i);
-    await vi.advanceTimersByTimeAsync(2_700);
+    await vi.waitFor(() => expect(i.deferUpdate).toHaveBeenCalled());
+    expect(i.editReply).not.toHaveBeenCalled();
+    release();
     await done;
     spy.mockRestore();
-    expect(i.order[0]).toBe("deferUpdate");
-    expect(i.update).not.toHaveBeenCalled();
     expect(i.editReply).toHaveBeenCalled();
+    disarmBeat(run.runId);
+  });
+
+  it("a press that changes nothing is acknowledged once and not redrawn", async () => {
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 0, "wait"), { userId: OWNER });
+    await handleGameInteraction(i);
+    expect(i.order).toEqual(["deferUpdate"]);
+  });
+
+  it("a stale press is acknowledged, then refused ephemerally", async () => {
+    const run = await start();
+    const i = fakeButton(gameCustomId("work", OWNER, run.runId, 9, "inc"), { userId: OWNER });
+    await handleGameInteraction(i);
+    expect(i.order).toEqual(["deferUpdate", "followUp"]);
+    expect(JSON.stringify(i.followUp.mock.calls)).toContain("That move is no longer valid.");
+  });
+});
+
+describe("frame order", () => {
+  // Never ends, so presses keep advancing.
+  const endless: GameModule<S> = { ...game, id: "test_runner_order", result: () => null };
+  if (!getGame(endless.id)) registerGame(endless);
+
+  it("a slow upload of an older frame never lands after a newer one", async () => {
+    const run = (await startEngineRun("work", OWNER, endless.id, {}, undefined))!.run;
+    const landed: string[] = [];
+    let release!: () => void;
+    const slow = new Promise<void>((r) => { release = r; });
+    let calls = 0;
+    const s = {
+      ownerId: OWNER,
+      edit: vi.fn(async (p: object) => {
+        const first = calls++ === 0;
+        if (first) await slow; // the first frame's upload is still in flight...
+        landed.push(JSON.stringify((p as any).components.map((c: any) => c.toJSON())));
+      }),
+    };
+    const first = pressGame("work", s, run.runId, 0, "inc");
+    await vi.waitFor(() => expect(s.edit).toHaveBeenCalledTimes(1));
+    const second = pressGame("work", s, run.runId, 1, "inc"); // ...when the next move is drawn
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    await Promise.all([first, second]);
+    expect(landed.at(-1)).toContain(gameCustomId("work", OWNER, run.runId, 2, "inc"));
+    disarmBeat(run.runId);
+  });
+
+  it("a frame already overtaken by a newer one is skipped", async () => {
+    const run = (await startEngineRun("work", OWNER, endless.id, {}, undefined))!.run;
+    let release!: () => void;
+    const slow = new Promise<void>((r) => { release = r; });
+    let calls = 0;
+    const s = { ownerId: OWNER, edit: vi.fn(async () => { if (calls++ === 0) await slow; }) };
+    const a = pressGame("work", s, run.runId, 0, "inc");
+    await vi.waitFor(() => expect(s.edit).toHaveBeenCalledTimes(1));
+    const b = pressGame("work", s, run.runId, 1, "inc");
+    await vi.waitFor(async () => expect((await getEngineRun("work", OWNER))?.turn).toBe(2));
+    const c = pressGame("work", s, run.runId, 2, "inc");
+    await vi.waitFor(async () => expect((await getEngineRun("work", OWNER))?.turn).toBe(3));
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    await Promise.all([a, b, c]);
+    // Turn 1 drew first; turn 2 was overtaken by turn 3 while waiting, so only turn 3 followed.
+    expect(s.edit).toHaveBeenCalledTimes(2);
     disarmBeat(run.runId);
   });
 });

@@ -1,5 +1,5 @@
 import { MessageFlags, type Interaction } from "discord.js";
-import { safeReply, withComponentUpdate } from "../../utils/interactionHelpers";
+import { ensureDeferredUpdate, safeReply } from "../../utils/interactionHelpers";
 import { parseGameCustomId } from "./buttons";
 import { pressGame } from "./runner";
 import { interactionScreen } from "./screens";
@@ -14,11 +14,10 @@ export async function handleGameInteraction(interaction: Interaction): Promise<v
     await safeReply(interaction, { content: "This game is not yours.", flags: MessageFlags.Ephemeral });
     return;
   }
-  // The press is answered with the new frame in one call: half the round trips
-  // of an ack followed by an edit, which is most of the lag a player feels.
-  await withComponentUpdate(interaction, async (edit) => {
-    const screen = { ...interactionScreen(interaction), edit: (payload: object) => edit(payload as never) };
-    const applied = await pressGame(parsed.host, screen, parsed.runId, parsed.turn, parsed.action);
-    if (!applied) await safeReply(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
-  });
+  // Acknowledge at once, then edit. Answering with the frame itself put the GIF
+  // upload inside Discord's 3 s window: a slow upload voided the press
+  // ("interaction failed") and the move only showed on the next beat.
+  await ensureDeferredUpdate(interaction);
+  const applied = await pressGame(parsed.host, interactionScreen(interaction), parsed.runId, parsed.turn, parsed.action);
+  if (!applied) await safeReply(interaction, { content: "That move is no longer valid.", flags: MessageFlags.Ephemeral });
 }

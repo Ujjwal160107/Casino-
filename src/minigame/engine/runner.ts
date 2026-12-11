@@ -25,6 +25,24 @@ function gameFor(run: EngineRun): GameModule<unknown, unknown> {
 // `attachments: []` drops the previous frame, so each edit shows only the new one.
 const replaceFrame = (payload: object) => ({ ...payload, attachments: [] });
 
+// One display lane per run: edits go out one at a time, in turn order. A beat
+// and a press can both be uploading a frame; without the lane the older upload
+// could finish last and paint over the newer move. A frame already overtaken by
+// a newer queued one is skipped rather than shown late.
+const lanes = new Map<string, { latest: number; tail: Promise<void> }>();
+const FINAL = Number.MAX_SAFE_INTEGER;
+
+function present(runId: string, turn: number, draw: () => Promise<void>): Promise<void> {
+  const lane = lanes.get(runId) ?? { latest: -1, tail: Promise.resolve() };
+  lanes.set(runId, lane);
+  if (turn <= lane.latest) return lane.tail;
+  lane.latest = turn;
+  const job = lane.tail.then(() => (lane.latest === turn ? draw() : undefined));
+  lane.tail = job.catch((err) => console.error("minigame: frame edit failed:", err));
+  if (turn === FINAL) void lane.tail.then(() => lanes.delete(runId));
+  return job;
+}
+
 /**
  * Draws the run and arms its beat. The beat is armed before the edit, so a
  * failed draw still leaves the game stepping (the next beat redraws). With
@@ -34,7 +52,9 @@ export async function showGame(run: EngineRun, screen: GameScreen, previous?: En
   const game = gameFor(run);
   armBeat(run.runId, run.turn, game.beatMs, () => onBeat(run, screen));
   const before = previous ? game.view(previous.state).frame : undefined;
-  await screen.edit(replaceFrame(await buildGamePayload(hostFor(run.host).title(run), run, game.view(run.state), before)));
+  await present(run.runId, run.turn, async () => {
+    await screen.edit(replaceFrame(await buildGamePayload(hostFor(run.host).title(run), run, game.view(run.state), before)));
+  });
 }
 
 /** Applies a button press. False when the press is stale, lost a race, or the run is gone. */
@@ -73,5 +93,7 @@ async function finishGame(run: EngineRun, screen: GameScreen): Promise<void> {
     console.error("minigame: settle failed:", err);
     body = (err as Error).message;
   }
-  await screen.edit(replaceFrame(await buildEndPayload(host.title(run), result, body)));
+  await present(run.runId, FINAL, async () => {
+    await screen.edit(replaceFrame(await buildEndPayload(host.title(run), result, body)));
+  });
 }
