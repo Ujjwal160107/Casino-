@@ -1,12 +1,15 @@
-import { createCanvas, loadImage, Image, CanvasRenderingContext2D } from "canvas";
+import { createCanvas, loadImage, Canvas, Image, CanvasRenderingContext2D } from "canvas";
 import { findAsset } from "../utils/assetPaths";
+import { tweenFrames } from "./frameTween";
+import { encodeGif } from "./gifEncoder";
 
 // Generic minigame frame: a background, cell tints, cell sprites and a HUD
 // strip, drawn to one PNG. Knows nothing about any particular game.
 
 /** A badge draws at BADGE_SIZE of the cell in its top-right corner, over whatever fills the cell. */
-export interface FrameSprite { asset: string; x: number; y: number; alpha?: number; badge?: boolean }
-export interface FrameTint { x: number; y: number; color: string }
+/** `id` names the same thing across frames, so an animation can slide it between cells. */
+export interface FrameSprite { id?: string; asset: string; x: number; y: number; alpha?: number; badge?: boolean }
+export interface FrameTint { x: number; y: number; color: string; alpha?: number }
 /** Short text (a number, a letter) drawn in a small box in a cell's top-left corner. */
 export interface FrameLabel { x: number; y: number; text: string }
 export interface FrameSpec {
@@ -67,7 +70,8 @@ function wrapHud(hud: string, maxWidth: number): string[] {
   return lines.length ? lines : [""];
 }
 
-export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
+/** Draws one frame to a canvas. Cell positions may be fractional (mid-slide). */
+export async function drawFrame(spec: FrameSpec): Promise<Canvas> {
   const w = spec.cols * spec.cellPx;
   const h = spec.rows * spec.cellPx;
   const hudLines = wrapHud(spec.hud, w - 2 * HUD_PAD);
@@ -81,9 +85,11 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   else placeholder(ctx, spec.background, 0, 0, w, h);
 
   for (const t of spec.tints) {
+    ctx.globalAlpha = t.alpha ?? 1;
     ctx.fillStyle = t.color;
     ctx.fillRect(t.x * spec.cellPx, t.y * spec.cellPx, spec.cellPx, spec.cellPx);
   }
+  ctx.globalAlpha = 1;
 
   if (spec.grid) {
     ctx.fillStyle = spec.grid;
@@ -94,7 +100,7 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   for (const s of spec.sprites) {
     const img = await image(s.asset);
     const size = s.badge ? Math.round(spec.cellPx * BADGE_SIZE) : spec.cellPx;
-    const x = s.x * spec.cellPx + spec.cellPx - size, y = s.y * spec.cellPx;
+    const x = Math.round(s.x * spec.cellPx + spec.cellPx - size), y = Math.round(s.y * spec.cellPx);
     ctx.globalAlpha = s.alpha ?? 1;
     if (img) ctx.drawImage(img, x, y, size, size);
     else placeholder(ctx, s.asset.replace(/^heist_/, ""), x, y, size, size);
@@ -116,6 +122,23 @@ export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
   ctx.fillStyle = "#f0f0f0";
   ctx.font = HUD_FONT;
   hudLines.forEach((line, i) => ctx.fillText(line, HUD_PAD, h + 19 + i * HUD_LINE_PX));
+  return canvas;
+}
 
-  return canvas.toBuffer("image/png");
+export async function renderFrame(spec: FrameSpec): Promise<Buffer> {
+  return (await drawFrame(spec)).toBuffer("image/png");
+}
+
+/** Frames per animated move and time per frame: about a third of a second in all. */
+export const TWEEN_STEPS = 5;
+export const TWEEN_FRAME_MS = 70;
+
+/** A GIF of the move from one frame to the next, resting on the new frame. */
+export async function renderMove(from: FrameSpec, to: FrameSpec): Promise<Buffer> {
+  const frames = [];
+  for (const spec of tweenFrames(from, to, TWEEN_STEPS)) {
+    const canvas = await drawFrame(spec);
+    frames.push({ data: canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height });
+  }
+  return encodeGif(frames, TWEEN_FRAME_MS);
 }

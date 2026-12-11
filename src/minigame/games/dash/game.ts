@@ -16,9 +16,9 @@ function frame(s: DashState) {
   const sprites: FrameSprite[] = [];
   if (!s.carrying) sprites.push({ asset: "mg_dash_parcel", ...s.parcel });
   sprites.push({ asset: "mg_dash_door", ...s.door, alpha: s.carrying ? 1 : 0.45 });
-  for (const c of s.cars) sprites.push({ asset: `mg_dash_car_${c.dx > 0 ? "right" : "left"}`, x: c.x, y: c.y });
-  sprites.push({ asset: `mg_dash_scooter_${s.facing}`, ...s.scooter });
-  if (s.carrying) sprites.push({ asset: "mg_dash_parcel", ...s.scooter, badge: true });
+  s.cars.forEach((c, i) => sprites.push({ id: `car-${i}`, asset: `mg_dash_car_${c.dx > 0 ? "right" : "left"}`, x: c.x, y: c.y }));
+  sprites.push({ id: "scooter", asset: `mg_dash_scooter_${s.facing}`, ...s.scooter });
+  if (s.carrying) sprites.push({ id: "scooter-parcel", asset: "mg_dash_parcel", ...s.scooter, badge: true });
 
   const left = Math.max(0, Math.ceil((LIMIT_MS - s.activeMs) / 1000));
   const job = s.carrying ? "Ride to the door" : "Pick up the parcel";

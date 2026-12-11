@@ -8,8 +8,8 @@ import { BEATS, BEAT_MS, LIMIT_MS, beat, createCatch, isOver, move, outcomeOf, t
 const CELL_PX = 80;
 
 function frame(s: CatchState) {
-  const sprites: FrameSprite[] = s.drops.map((d) => ({ asset: `mg_catch_${d.kind}`, x: d.lane, y: d.row }));
-  sprites.push({ asset: "mg_catch_basket", x: s.basket, y: s.rows - 1 });
+  const sprites: FrameSprite[] = s.drops.map((d) => ({ id: `drop-${d.id}`, asset: `mg_catch_${d.kind}`, x: d.lane, y: d.row }));
+  sprites.push({ id: "basket", asset: "mg_catch_basket", x: s.basket, y: s.rows - 1 });
   if (s.landed && !s.landed.caught) sprites.push({ asset: `mg_catch_${s.landed.kind}`, x: s.landed.lane, y: s.rows - 1, alpha: 0.4 });
   const hud = `Drop ${Math.min(s.beat + 1, BEATS)}/${BEATS} · Score ${s.score} · Coin +1 · Rock −1`;
   return { background: `mg_catch_sky_${s.sky}`, cols: s.lanes, rows: s.rows, cellPx: CELL_PX, tints: [], sprites, labels: [], hud };

@@ -50,7 +50,14 @@ describe("heist view", () => {
 
   it("each guard not about to turn wears an arrow badge for its next step", () => {
     const sprites = heistFrameSpec(walker, room).sprites;
-    expect(sprites).toContainEqual({ asset: "heist_emoji_left", x: 5, y: 1, badge: true });
+    expect(sprites).toContainEqual({ id: "guard-0-next", asset: "heist_emoji_left", x: 5, y: 1, badge: true });
+  });
+
+  it("names Fortuna and each guard so a move slides them", () => {
+    const ids = heistFrameSpec(walker, room).sprites.map((s) => s.id).filter(Boolean);
+    expect(ids).toContain("fortuna");
+    expect(ids).toContain("guard-0");
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("a guard about to turn shows the ? instead of an arrow", () => {

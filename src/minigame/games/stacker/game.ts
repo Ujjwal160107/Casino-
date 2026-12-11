@@ -14,8 +14,8 @@ function frame(s: StackerState) {
   const tints: FrameTint[] = [];
   s.tower.forEach((x, i) => sprites.push({ asset: i === 0 ? "mg_stack_base" : `mg_stack_box_${s.style}`, x, y: ROWS - 1 - i }));
   if (!isOver(s)) {
-    sprites.push({ asset: "mg_stack_crane", x: s.crane, y: 0 });
-    sprites.push({ asset: `mg_stack_box_${s.style}`, x: s.crane, y: 0, badge: true });
+    sprites.push({ id: "crane", asset: "mg_stack_crane", x: s.crane, y: 0 });
+    sprites.push({ id: "crane-box", asset: `mg_stack_box_${s.style}`, x: s.crane, y: 0, badge: true });
   }
   if (s.lastDrop && !s.lastDrop.landed) tints.push({ x: s.lastDrop.x, y: ROWS - 1, color: MISS_TINT });
   const last = s.lastDrop ? (s.lastDrop.landed ? " · Landed!" : " · It fell!") : "";

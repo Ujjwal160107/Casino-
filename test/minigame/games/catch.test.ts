@@ -6,7 +6,7 @@ import type { Rng } from "../../../src/minigame/engine/types";
 import { seeded, outcomeShares, expectTargetBands } from "./support";
 
 const only = (s: CatchState, kind: "coin" | "rock", lane: number): CatchState =>
-  ({ ...s, drops: [{ lane, row: s.rows - 2, kind }], coins: kind === "coin" ? 1 : 0 });
+  ({ ...s, drops: [{ id: 99, lane, row: s.rows - 2, kind }], coins: kind === "coin" ? 1 : 0 });
 
 describe("catch rules", () => {
   it("a coin landing in the basket scores, a rock costs, a miss does nothing", () => {

@@ -69,5 +69,6 @@ export interface GameHost {
 }
 
 export type StepResult<S = unknown> =
-  | { kind: "advanced" | "ended" | "noop"; run: EngineRun<S> }
+  /** `previous` is the run the step was applied to, so the screen can animate the change. */
+  | { kind: "advanced" | "ended" | "noop"; run: EngineRun<S>; previous?: EngineRun<S> }
   | { kind: "invalid" };

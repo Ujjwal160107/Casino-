@@ -27,12 +27,14 @@ const replaceFrame = (payload: object) => ({ ...payload, attachments: [] });
 
 /**
  * Draws the run and arms its beat. The beat is armed before the edit, so a
- * failed draw still leaves the game stepping (the next beat redraws).
+ * failed draw still leaves the game stepping (the next beat redraws). With
+ * `previous`, the picture animates from that run to this one.
  */
-export async function showGame(run: EngineRun, screen: GameScreen): Promise<void> {
+export async function showGame(run: EngineRun, screen: GameScreen, previous?: EngineRun): Promise<void> {
   const game = gameFor(run);
   armBeat(run.runId, run.turn, game.beatMs, () => onBeat(run, screen));
-  await screen.edit(replaceFrame(await buildGamePayload(hostFor(run.host).title(run), run, game.view(run.state))));
+  const before = previous ? game.view(previous.state).frame : undefined;
+  await screen.edit(replaceFrame(await buildGamePayload(hostFor(run.host).title(run), run, game.view(run.state), before)));
 }
 
 /** Applies a button press. False when the press is stale, lost a race, or the run is gone. */
@@ -55,7 +57,7 @@ async function onBeat(run: EngineRun, screen: GameScreen): Promise<void> {
 }
 
 async function onStep(result: StepResult, screen: GameScreen): Promise<void> {
-  if (result.kind === "advanced") return showGame(result.run, screen);
+  if (result.kind === "advanced") return showGame(result.run, screen, result.previous);
   if (result.kind === "ended") return finishGame(result.run, screen);
 }
 

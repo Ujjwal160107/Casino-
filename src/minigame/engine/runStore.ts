@@ -68,7 +68,7 @@ async function advance<S>(
     const turn = run.turn + 1;
     const next: EngineRun<S> = { ...run, turn, state: nextState, ...(isPress ? { pressTurn: turn } : {}) };
     const ended = game.result(nextState) !== null;
-    if (await casSwap(key, raw, ended ? null : next, RUN_TTL_SECONDS)) return { kind: ended ? "ended" : "advanced", run: next };
+    if (await casSwap(key, raw, ended ? null : next, RUN_TTL_SECONDS)) return { kind: ended ? "ended" : "advanced", run: next, previous: run };
   }
   return { kind: "invalid" };
 }

@@ -39,13 +39,14 @@ export function heistFrameSpec(state: HeistState, room: Room): FrameSpec {
     if (color) beamTints.push(...gate.cells.map((p) => ({ ...p, color })));
   }
   if (state.gem) sprites.push({ asset: GEM, ...state.gem });
-  for (const g of state.guards) {
-    sprites.push({ asset: guardSprite(g.facing), ...g.pos });
+  state.guards.forEach((g, i) => {
+    // Ids let an animated move slide each guard from its old cell to its new one.
+    sprites.push({ id: `guard-${i}`, asset: guardSprite(g.facing), ...g.pos });
     // A "?" when the guard is about to turn, otherwise an arrow for its next step.
-    sprites.push({ asset: g.next !== g.facing ? GUARD_ALERT : guardNextSprite(g.next), ...g.pos, badge: true });
-    if (state.blindTurns > 0) sprites.push({ asset: SMOKE, ...g.pos, alpha: 0.85 });
-  }
-  sprites.push({ asset: fortunaSprite(state.facing, state.hasGem), ...state.fortuna });
+    sprites.push({ id: `guard-${i}-next`, asset: g.next !== g.facing ? GUARD_ALERT : guardNextSprite(g.next), ...g.pos, badge: true });
+    if (state.blindTurns > 0) sprites.push({ id: `guard-${i}-smoke`, asset: SMOKE, ...g.pos, alpha: 0.85 });
+  });
+  sprites.push({ id: "fortuna", asset: fortunaSprite(state.facing, state.hasGem), ...state.fortuna });
 
   // Current cones, then a fainter tint for cells the guards will see after their next step.
   const key = (p: { x: number; y: number }) => `${p.x},${p.y}`;

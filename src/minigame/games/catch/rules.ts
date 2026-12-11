@@ -8,7 +8,8 @@ export type Sky = "day" | "dusk" | "night";
 export type Mix = "light" | "heavy";
 export type Kind = "coin" | "rock";
 
-export interface Drop { lane: number; row: number; kind: Kind }
+/** `id` counts drops in spawn order, so the picture can follow each one down. */
+export interface Drop { id: number; lane: number; row: number; kind: Kind }
 
 export interface CatchState {
   variant: string;
@@ -48,8 +49,8 @@ function rollLayout(rng: Rng) {
   return { lanes, rows, sky, mix, variant: `${lanes}x${rows}-${sky}-${mix}` };
 }
 
-const spawn = (rng: Rng, lanes: number, mix: Mix, row: number): Drop =>
-  ({ lane: Math.floor(rng() * lanes), row, kind: rng() < ROCK_SHARE[mix] ? "rock" : "coin" });
+const spawn = (rng: Rng, lanes: number, mix: Mix, row: number, id: number): Drop =>
+  ({ id, lane: Math.floor(rng() * lanes), row, kind: rng() < ROCK_SHARE[mix] ? "rock" : "coin" });
 
 export function createCatch(rng: Rng, now: number, previousVariant: string | null): CatchState {
   let layout = rollLayout(rng);
@@ -59,7 +60,7 @@ export function createCatch(rng: Rng, now: number, previousVariant: string | nul
     layout = { ...layout, mix, variant: `${layout.lanes}x${layout.rows}-${layout.sky}-${mix}` };
   }
   // Pre-fill the field so something lands on every beat from the first one.
-  const drops = Array.from({ length: layout.rows - 1 }, (_, row) => spawn(rng, layout.lanes, layout.mix, row));
+  const drops = Array.from({ length: layout.rows - 1 }, (_, row) => spawn(rng, layout.lanes, layout.mix, row, layout.rows - 2 - row));
   return {
     ...layout, drops, basket: Math.floor(layout.lanes / 2), beat: 0, score: 0,
     coins: drops.filter((d) => d.kind === "coin").length, landed: null, activeMs: 0, lastEventAt: now,
@@ -90,7 +91,7 @@ export function beat(s: CatchState, rng: Rng, now: number): CatchState {
   }
   // Keep spawning until BEATS objects have been dropped in total.
   if (round + s.rows - 1 <= BEATS) {
-    const fresh = spawn(rng, s.lanes, s.mix, 0);
+    const fresh = spawn(rng, s.lanes, s.mix, 0, round + s.rows - 2);
     drops.push(fresh);
     if (fresh.kind === "coin") coins++;
   }
